@@ -1,0 +1,33 @@
+Instalar pacotes base e utilitários:
+openbox obconf tint2 pcmanfm xfce4-terminal rofi mousepad curl jq procps coreutils
+
+
+Criar diretórios de configuração e scripts:
+mkdir -p ~/.config/openbox ~/.config/tint2 ~/.local/bin ~/Imagens
+
+
+
+Arquivos que serão editados ou criados:
+1. ~/.config/openbox/autostart — Inicia painel superior, painel inferior, ícones de
+área de trabalho e papel de parede ao entrar no Openbox.
+
+2. ~/.config/openbox/rc.xml — Ajusta áreas de trabalho (2 desktops), margens ou
+atalhos se necessário.
+
+3. ~/.config/tint2/top.tint2rc — Configuração do painel superior (atalhos
+rápidos e métricas de usuário, CPU, RAM, disco e IP).
+
+4. ~/.config/tint2/bottom.tint2rc — Configuração do painel inferior (áreas de
+trabalho, atualizações, bandeja/ícones e relógio).
+
+5. ~/.local/bin/status-top.sh — Script executado pelo tint2 para montar a
+string User | CPU | RAM | HD | Online (IP) .
+
+6. ~/.local/bin/status-updates.sh — Script para exibir o contador de
+atualizações pendentes no painel inferior.
+
+7. ~/.config/pcmanfm/default/desktop-items-0.conf (gerado/ajustado pelo
+pcmanfm ) — Define o papel de parede e os ícones na área de trabalho.
+
+
+
