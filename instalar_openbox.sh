@@ -10,11 +10,11 @@ sudo apt install -y \
   xfce4-terminal mousepad firefox-esr \
   papirus-icon-theme fonts-noto-core python3-pil
 
-echo "=== 2. Criando diretÛrios e copiando configuraÁıes base do Openbox ==="
+echo "=== 2. Criando diret√≥rios e copiando configura√ß√µes base do Openbox ==="
 mkdir -p ~/.config/openbox ~/.config/tint2 ~/.config/conky ~/Imagens/wallpapers
 cp -n /etc/xdg/openbox/* ~/.config/openbox/ 2>/dev/null || true
 
-echo "=== 3. Gerando papel de parede azul-petrÛleo ==="
+echo "=== 3. Gerando papel de parede azul-petr√≥leo ==="
 python3 - << 'PYEOF'
 from PIL import Image, ImageDraw
 import os
@@ -30,7 +30,7 @@ for y in range(h):
 img.save(os.path.expanduser("~/Imagens/wallpapers/fundo.png"))
 PYEOF
 
-echo "=== 4. Configurando painÈis (tint2) superior e inferior ==="
+echo "=== 4. Configurando pain√©is (tint2) superior e inferior ==="
 cat << 'TINTEOF' > ~/.config/tint2/top.tint2rc
 panel_items = LTS
 panel_position = top center horizontal
@@ -100,8 +100,8 @@ conky.config = {
 conky.text = [[
 \${font Noto Sans:bold:size=10}\${color 7dd3fc}SISTEMA\${color}\${font}
 \${hr 1}
-Usu·rio: \${execi 60 whoami}
-M·quina: \${nodename}
+Usu√°rio: \${execi 60 whoami}
+M√°quina: \${nodename}
 CPU: \${cpu}%
 RAM: \${mem} / \${memmax} (\${memperc}%)
 IP: \${addr $IFACE}
@@ -125,4 +125,4 @@ chmod +x ~/.config/openbox/autostart
 
 echo "exec openbox-session" > ~/.xinitrc
 
-echo "=== ConcluÌdo! Digite 'startx' para iniciar a interface gr·fica. ==="
+echo "=== Conclu√≠do! Digite 'startx' para iniciar a interface gr√°fica. ==="
