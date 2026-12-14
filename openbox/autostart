@@ -1,6 +1,0 @@
-# Gerencia papel de parede e ícones na área de trabalho (Home, Documento, Download, Lixeira)
-pcmanfm --desktop &
-
-# Inicia painel superior e painel inferior
-tint2 -c ~/.config/tint2/top.tint2rc &
-tint2 -c ~/.config/tint2/bottom.tint2rc &
