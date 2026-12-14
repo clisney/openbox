@@ -6,7 +6,7 @@ sudo apt update && sudo apt upgrade -y
 sudo apt install -y \
   xorg xinit openbox obconf lxappearance \
   tint2 thunar thunar-archive-plugin gvfs-backends \
-  pcmanfm feh conky \
+  pcmanfm feh conky-all \
   xfce4-terminal mousepad firefox-esr \
   papirus-icon-theme fonts-noto-core python3-pil
 
