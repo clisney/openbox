@@ -6,7 +6,6 @@ mkdir -p "$HOME/.config/openbox" \
          "$HOME/.config/conky" \
          "$HOME/.config/pcmanfm/default" \
          "$HOME/.config/gtk-3.0" \
-         "$HOME/.local/share/applications" \
          "$HOME/.local/share/backgrounds"
 
 if ! command -v pcmanfm >/dev/null 2>&1 || ! command -v xdg-user-dir >/dev/null 2>&1; then
@@ -46,55 +45,7 @@ elif command -v convert >/dev/null 2>&1; then
   convert -size 1920x1080 gradient:"#082631-#0f3c4b" "$WALLPAPER"
 fi
 
-# 2. Cria os 5 lançadores clicáveis da barra superior em ~/.local/share/applications
-cat <<'EOF' > "$HOME/.local/share/applications/ob-aplicativos.desktop"
-[Desktop Entry]
-Type=Application
-Name=Aplicativos
-Exec=sh -c 'xfce4-appfinder 2>/dev/null || xfce4-terminal -e "sh -c '\''compgen -c | sort -u | less'\''"'
-Icon=applications-other
-Terminal=false
-EOF
-
-cat <<'EOF' > "$HOME/.local/share/applications/ob-terminal.desktop"
-[Desktop Entry]
-Type=Application
-Name=Terminal
-Exec=xfce4-terminal
-Icon=utilities-terminal
-Terminal=false
-EOF
-
-cat <<'EOF' > "$HOME/.local/share/applications/ob-navegador.desktop"
-[Desktop Entry]
-Type=Application
-Name=Navegador de Web
-Exec=sh -c 'for b in chromium google-chrome firefox epiphany x-www-browser sensible-browser; do if command -v "$b" >/dev/null 2>&1; then exec "$b"; fi; done; xfce4-terminal'
-Icon=web-browser
-Terminal=false
-EOF
-
-cat <<'EOF' > "$HOME/.local/share/applications/ob-arquivo.desktop"
-[Desktop Entry]
-Type=Application
-Name=Arquivo
-Exec=thunar
-Icon=system-file-manager
-Terminal=false
-EOF
-
-cat <<'EOF' > "$HOME/.local/share/applications/ob-editor.desktop"
-[Desktop Entry]
-Type=Application
-Name=Editor de texto
-Exec=mousepad
-Icon=accessories-text-editor
-Terminal=false
-EOF
-
-chmod +x "$HOME/.local/share/applications/ob-"*.desktop
-
-# 3. Cria os 4 atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
+# 2. Cria os 4 atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
 rm -f "$DESKTOP_DIR"/01-*.desktop "$DESKTOP_DIR"/02-*.desktop "$DESKTOP_DIR"/03-*.desktop "$DESKTOP_DIR"/04-*.desktop \
       "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop"
 
@@ -154,7 +105,7 @@ if command -v gio >/dev/null 2>&1; then
   done
 fi
 
-# 4. Configura pcmanfm na ordem Home -> Documentos -> Downloads -> Lixeira
+# 3. Configura pcmanfm na ordem Home -> Documentos -> Downloads -> Lixeira
 cat <<EOF > "$HOME/.config/pcmanfm/default/desktop-items-0.conf"
 [*]
 wallpaper_mode=color
@@ -186,7 +137,7 @@ x=24
 y=372
 EOF
 
-# 5. Garante 2 áreas de trabalho no Openbox rc.xml
+# 4. Garante 2 áreas de trabalho no Openbox rc.xml
 RC_XML="$HOME/.config/openbox/rc.xml"
 if [ ! -f "$RC_XML" ] && [ -f /etc/xdg/openbox/rc.xml ]; then
   cp /etc/xdg/openbox/rc.xml "$RC_XML"
@@ -235,15 +186,38 @@ tree.write(path, encoding="utf-8", xml_declaration=True)
 PY
 fi
 
-# 6. Preferência de tema escuro no GTK 3
+# 5. Preferência de tema escuro no GTK 3
 cat <<'EOF' > "$HOME/.config/gtk-3.0/settings.ini"
 [Settings]
 gtk-application-prefer-dark-theme=1
 gtk-font-name=Sans 9
 EOF
 
-# 7. Script de status da barra superior com alinhamento à direita
-cat <<'EOF' > "$HOME/.config/tint2/top-right.sh"
+# 6. Script de clique na barra superior (abre o app correspondente à posição X)
+cat <<'EOF' > "$HOME/.config/tint2/top-click.sh"
+#!/bin/sh
+X=${PANEL_EXECP_CLICK_X:-0}
+if [ "$X" -lt 85 ]; then
+  xfce4-appfinder 2>/dev/null || xfce4-terminal
+elif [ "$X" -lt 150 ]; then
+  xfce4-terminal
+elif [ "$X" -lt 275 ]; then
+  for b in chromium google-chrome firefox epiphany x-www-browser sensible-browser; do
+    if command -v "$b" >/dev/null 2>&1; then
+      exec "$b"
+    fi
+  done
+  xfce4-terminal
+elif [ "$X" -lt 335 ]; then
+  thunar
+else
+  mousepad
+fi
+EOF
+chmod +x "$HOME/.config/tint2/top-click.sh"
+
+# 7. Script da barra superior com nomes à esquerda e métricas à direita
+cat <<'EOF' > "$HOME/.config/tint2/top-bar.sh"
 #!/bin/sh
 CPU=$(awk '/^cpu / {u=$2+$4; t=$2+$4+$5; printf "%d", (t>0 ? u*100/t : 0)}' /proc/stat 2>/dev/null)
 [ -z "$CPU" ] && CPU=0
@@ -266,55 +240,46 @@ else
   PLAIN_RIGHT="CPU: ${CPU}%   |   RAM: ${RAM_USED} GiB / ${RAM_TOT} GiB (${RAM_PCT})   |   Offline ○   |   IP: ${IP}  "
 fi
 
+LEFT="  Aplicativos   |   Terminal   |   Navegador de Web   |   Arquivo   |   Editor de texto"
+RIGHT="CPU: ${CPU}%   |   RAM: ${RAM_USED} GiB / ${RAM_TOT} GiB (${RAM_PCT})   |   ${NET}   |   IP: ${IP}  "
+
 PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
 [ -z "$PX_W" ] && PX_W=1366
 APPROX_COLS=$((PX_W / 6))
-LEFT_EST=56
-SPACES=$((APPROX_COLS - LEFT_EST - ${#PLAIN_RIGHT}))
+SPACES=$((APPROX_COLS - ${#LEFT} - ${#PLAIN_RIGHT}))
 [ "$SPACES" -lt 4 ] && SPACES=4
 
 PAD=$(printf "%*s" "$SPACES" "")
-printf "%sCPU: %s%%   |   RAM: %s GiB / %s GiB (%s)   |   %s   |   IP: %s  " \
-  "$PAD" "$CPU" "$RAM_USED" "$RAM_TOT" "$RAM_PCT" "$NET" "$IP"
+printf "%s%s%s" "$LEFT" "$PAD" "$RIGHT"
 EOF
-chmod +x "$HOME/.config/tint2/top-right.sh"
+chmod +x "$HOME/.config/tint2/top-bar.sh"
 
-# 8. Painel superior (tint2): lançadores clicáveis (L) + status à direita (E)
+# 8. Painel superior (tint2) com nomes e clique
 cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
 rounded = 0
 border_width = 1
 background_color = #0c222b 92
 border_color = #1e3e4b 80
 
-panel_items = LE
+panel_items = E
 panel_size = 100% 30
 panel_position = top center horizontal
 panel_layer = bottom
 panel_background_id = 1
 font_shadow = 0
 
-launcher_item_app = $HOME/.local/share/applications/ob-aplicativos.desktop
-launcher_item_app = $HOME/.local/share/applications/ob-terminal.desktop
-launcher_item_app = $HOME/.local/share/applications/ob-navegador.desktop
-launcher_item_app = $HOME/.local/share/applications/ob-arquivo.desktop
-launcher_item_app = $HOME/.local/share/applications/ob-editor.desktop
-launcher_icon_theme_override = 0
-launcher_padding = 8 2 10
-launcher_background_id = 0
-launcher_icon_size = 16
-launcher_tooltip = 1
-
 execp = new
-execp_name = top_right
-execp_command = $HOME/.config/tint2/top-right.sh
+execp_name = top_bar
+execp_command = $HOME/.config/tint2/top-bar.sh
 execp_interval = 3
 execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 1
+execp_lclick_command = $HOME/.config/tint2/top-click.sh
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
-execp_padding = 6 0
+execp_padding = 4 0
 execp_background_id = 0
 execp_centered = 0
 EOF
@@ -439,4 +404,4 @@ killall -q conky 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada com lançadores para Aplicativos, Terminal, Navegador de Web, Arquivo e Editor de texto."
+echo "Configuração restaurada com nomes na barra superior e cliques configurados."
