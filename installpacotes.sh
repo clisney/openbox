@@ -1,0 +1,1 @@
+sudo apt install xorg xserver-xorg-input-libinput openbox obconf lightdm lightdm-gtk-greeter tint2 conky-all feh policykit-1-gnome lxpolkit xfce4-notifyd pulseaudio pavucontrol thunar thunar-volman gvfs gvfs-backends xfce4-terminal mousepad
