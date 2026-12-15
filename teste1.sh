@@ -7,9 +7,9 @@ mkdir -p "$HOME/.config/openbox" \
          "$HOME/.config/pcmanfm/default" \
          "$HOME/.local/share/backgrounds"
 
-# 1. Instala pcmanfm e xdg-user-dirs se ainda não estiverem instalados (para ícones no desktop)
+# 1. Garante pcmanfm e xdg-user-dirs instalados
 if ! command -v pcmanfm >/dev/null 2>&1 || ! command -v xdg-user-dir >/dev/null 2>&1; then
-  echo "Instalando pcmanfm e xdg-user-dirs para exibir os ícones da área de trabalho..."
+  echo "Instalando pcmanfm e xdg-user-dirs..."
   sudo apt-get update -qq
   sudo apt-get install -y -qq pcmanfm xdg-user-dirs
 fi
@@ -45,15 +45,14 @@ elif command -v convert >/dev/null 2>&1; then
   convert -size 1920x1080 gradient:"#082631-#0f3c4b" "$WALLPAPER"
 fi
 
-# 3. Configura o pcmanfm --desktop (papel de parede + ícones da área de trabalho)
+# 3. Configura pcmanfm para mostrar apenas os ícones com cor de fundo azul-petróleo
 cat <<EOF > "$HOME/.config/pcmanfm/default/desktop-items-0.conf"
 [*]
-wallpaper_mode=stretch
+wallpaper_mode=color
 wallpaper_common=1
-wallpaper=$WALLPAPER
 desktop_bg=#092934
-desktop_fg=#dce7ec
-desktop_shadow=#000000
+desktop_fg=#e6eff2
+desktop_shadow=#05171e
 desktop_font=Sans 9
 show_wm_menu=0
 sort=mtime;ascending;
@@ -62,43 +61,67 @@ show_trash=0
 show_mounts=0
 EOF
 
-# Cria os 4 atalhos no diretório real da área de trabalho (xdg-user-dir DESKTOP)
-rm -f "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop"
+# Remove arquivos antigos numerados que causavam nomes truncados
+rm -f "$DESKTOP_DIR"/01-*.desktop "$DESKTOP_DIR"/02-*.desktop "$DESKTOP_DIR"/03-*.desktop "$DESKTOP_DIR"/04-*.desktop \
+      "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop"
 
-cat <<EOF > "$DESKTOP_DIR/01-home.desktop"
+cat <<EOF > "$DESKTOP_DIR/Home.desktop"
 [Desktop Entry]
+Version=1.0
 Type=Application
 Name=Home
+Comment=Pasta pessoal
 Exec=thunar "$HOME"
-Icon=user-home
+Icon=folder-home
+Terminal=false
+Categories=System;FileManager;
 EOF
 
-cat <<EOF > "$DESKTOP_DIR/02-documentos.desktop"
+cat <<EOF > "$DESKTOP_DIR/Documentos.desktop"
 [Desktop Entry]
+Version=1.0
 Type=Application
 Name=Documentos
+Comment=Documentos
 Exec=thunar "$DOCS_DIR"
 Icon=folder-documents
+Terminal=false
+Categories=System;FileManager;
 EOF
 
-cat <<EOF > "$DESKTOP_DIR/03-downloads.desktop"
+cat <<EOF > "$DESKTOP_DIR/Downloads.desktop"
 [Desktop Entry]
+Version=1.0
 Type=Application
 Name=Downloads
+Comment=Downloads
 Exec=thunar "$DOWN_DIR"
-Icon=folder-download
+Icon=folder-downloads
+Terminal=false
+Categories=System;FileManager;
 EOF
 
-cat <<'EOF' > "$DESKTOP_DIR/04-lixeira.desktop"
+cat <<'EOF' > "$DESKTOP_DIR/Lixeira.desktop"
 [Desktop Entry]
+Version=1.0
 Type=Application
 Name=Lixeira
+Comment=Lixeira
 Exec=thunar trash:///
 Icon=user-trash
+Terminal=false
+Categories=System;FileManager;
 EOF
-chmod +x "$DESKTOP_DIR/"*.desktop
 
-# 4. Garante 2 áreas de trabalho no Openbox
+chmod +x "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"
+
+if command -v gio >/dev/null 2>&1; then
+  for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"; do
+    gio set "$f" metadata::trusted true 2>/dev/null || true
+  done
+fi
+
+# 4. Garante 2 áreas de trabalho no Openbox rc.xml
 RC_XML="$HOME/.config/openbox/rc.xml"
 if [ ! -f "$RC_XML" ] && [ -f /etc/xdg/openbox/rc.xml ]; then
   cp /etc/xdg/openbox/rc.xml "$RC_XML"
@@ -126,48 +149,51 @@ tree.write(path, encoding="utf-8", xml_declaration=True)
 PY
 fi
 
-# 5. Scripts auxiliares simples para o painel superior
-cat <<'EOF' > "$HOME/.config/tint2/top-left.sh"
-#!/bin/sh
-printf "  Aplicativos   |   Terminal   |   Navegador de Web   |   Arquivo   |   Editor de texto"
-EOF
-
-cat <<'EOF' > "$HOME/.config/tint2/top-right.sh"
+# 5. Script leve para o texto do painel superior (compatível com sh / tint2)
+cat <<'EOF' > "$HOME/.config/tint2/top-bar-text.sh"
 #!/bin/sh
 CPU=$(awk '/^cpu / {u=$2+$4; t=$2+$4+$5; printf "%d", (t>0 ? u*100/t : 0)}' /proc/stat 2>/dev/null)
 [ -z "$CPU" ] && CPU=0
-RAM_INFO=$(free -h 2>/dev/null | awk '/^Mem:/ {printf "%s / %s", $3, $2}')
-RAM_PCT=$(free 2>/dev/null | awk '/^Mem:/ {printf "%.0f%%", ($2>0 ? $3*100/$2 : 0)}')
+
+RAM_USED=$(awk '/^MemTotal:/ {t=$2} /^MemAvailable:/ {a=$2} END {if (t>0) printf "%.1f", (t-a)/1048576; else print "0.0"}' /proc/meminfo 2>/dev/null)
+RAM_TOT=$(awk '/^MemTotal:/ {if ($2>0) printf "%.1f", $2/1048576; else print "0.0"}' /proc/meminfo 2>/dev/null)
+RAM_PCT=$(awk '/^MemTotal:/ {t=$2} /^MemAvailable:/ {a=$2} END {if (t>0) printf "%d%%", ((t-a)*100)/t; else print "0%"}' /proc/meminfo 2>/dev/null)
+
 IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '/src/ {print $7; exit}')
-[ -z "$IP" ] && IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+if [ -z "$IP" ]; then
+  IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+fi
+
 if [ -n "$IP" ]; then
-  NET="Online ●"
+  NET="Online"
 else
-  NET="Offline ○"
+  NET="Offline"
   IP="sem IP"
 fi
-printf "CPU: %s%%   |   RAM: %s (%s)   |   %s   |   IP: %s  " "$CPU" "$RAM_INFO" "$RAM_PCT" "$NET" "$IP"
-EOF
-chmod +x "$HOME/.config/tint2/top-left.sh" "$HOME/.config/tint2/top-right.sh"
 
-# 6. Painel superior (tint2) — NOTE: panel_items = EE (sem dois-pontos!)
+printf "  Aplicativos   |   Terminal   |   Navegador de Web   |   Arquivo   |   Editor de texto          CPU: %s%%   |   RAM: %s GiB / %s GiB (%s)   |   %s   |   IP: %s  " \
+  "$CPU" "$RAM_USED" "$RAM_TOT" "$RAM_PCT" "$NET" "$IP"
+EOF
+chmod +x "$HOME/.config/tint2/top-bar-text.sh"
+
+# 6. Painel superior (tint2) — único executor E para evitar bugs de múltiplos E
 cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
 rounded = 0
 border_width = 1
 background_color = #0c222b 92
 border_color = #1e3e4b 80
 
-panel_items = EE
+panel_items = E
 panel_size = 100% 30
 panel_position = top center horizontal
 panel_layer = bottom
 panel_background_id = 1
 font_shadow = 0
 
-# Executor 1: Atalhos à esquerda
 execp = new
-execp_command = $HOME/.config/tint2/top-left.sh
-execp_interval = 0
+execp_name = top_status
+execp_command = $HOME/.config/tint2/top-bar-text.sh
+execp_interval = 3
 execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
@@ -175,26 +201,12 @@ execp_markup = 0
 execp_lclick_command = xfce4-appfinder 2>/dev/null || xfce4-terminal
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
-execp_padding = 6 0
-execp_background_id = 0
-execp_centered = 0
-
-# Executor 2: Status à direita
-execp = new
-execp_command = $HOME/.config/tint2/top-right.sh
-execp_interval = 3
-execp_has_icon = 0
-execp_cache_icon = 0
-execp_continuous = 0
-execp_markup = 0
-execp_font = Sans 9
-execp_font_color = #dce7ec 100
-execp_padding = 6 0
+execp_padding = 8 0
 execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 7. Painel inferior (tint2) — NOTE: panel_items = STC (sem dois-pontos!)
+# 7. Painel inferior (tint2)
 cat <<'EOF' > "$HOME/.config/tint2/tint2-bottom.tint2rc"
 rounded = 0
 border_width = 1
@@ -208,7 +220,6 @@ panel_layer = bottom
 panel_background_id = 1
 font_shadow = 0
 
-# Áreas de trabalho (S)
 pager_mode = multi
 pager_padding = 6 2 4
 pager_background_id = 0
@@ -217,7 +228,6 @@ pager_font = Sans Bold 9
 pager_font_color = #9ab0b9 100
 pager_active_font_color = #ffffff 100
 
-# Janelas abertas (T)
 taskbar_mode = single_desktop
 taskbar_padding = 4 2 4
 taskbar_background_id = 0
@@ -227,7 +237,6 @@ taskbar_centered = 0
 taskbar_font = Sans 9
 taskbar_font_color = #cfdbe0 100
 
-# Relógio (C)
 time1_format = %H:%M
 time1_font = Sans Bold 9
 clock_font_color = #e6eff2 100
@@ -235,14 +244,14 @@ clock_padding = 10 2
 clock_background_id = 0
 EOF
 
-# 8. Conky lateral direito
+# 8. Conky lateral direito (visível acima do fundo do desktop)
 cat <<'EOF' > "$HOME/.config/conky/conky.conf"
 conky.config = {
     own_window = true,
-    own_window_type = 'desktop',
+    own_window_type = 'normal',
     own_window_transparent = false,
     own_window_argb_visual = true,
-    own_window_argb_value = 175,
+    own_window_argb_value = 185,
     own_window_colour = '0c232c',
     own_window_hints = 'undecorated,below,sticky,skip_taskbar,skip_pager',
     double_buffer = true,
@@ -280,7 +289,7 @@ ${hr 1}
 ]];
 EOF
 
-# 9. Autostart do Openbox
+# 9. Autostart do Openbox (ordem correta: fundo -> pcmanfm -> painéis -> conky)
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
@@ -298,12 +307,12 @@ killall -q pcmanfm 2>/dev/null || true
 (sleep 0.4 && pcmanfm --desktop &)
 
 killall -q tint2 2>/dev/null || true
-(sleep 0.6 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc") &
-(sleep 0.8 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc") &
+(sleep 0.7 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc") &
+(sleep 0.9 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc") &
 
 killall -q conky 2>/dev/null || true
-(sleep 1.0 && conky -c "$HOME/.config/conky/conky.conf") &
+(sleep 1.2 && conky -c "$HOME/.config/conky/conky.conf") &
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração concluída. Diretório de ícones usado: $DESKTOP_DIR"
+echo "Configuração concluída com sucesso."
