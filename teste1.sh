@@ -24,10 +24,17 @@ elif [ -d "$HOME/Área de Trabalho" ]; then
 fi
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
-if ! dpkg -s wmctrl >/dev/null 2>&1; then
-  echo "Instalando wmctrl..."
+MISSING_PKGS=""
+for pkg in wmctrl wofi; do
+  if ! dpkg -s "$pkg" >/dev/null 2>&1; then
+    MISSING_PKGS="$MISSING_PKGS $pkg"
+  fi
+done
+if [ -n "$MISSING_PKGS" ]; then
+  echo "Instalando pacotes:$MISSING_PKGS"
   sudo apt-get update -qq
-  sudo apt-get install -y -qq wmctrl || true
+  # shellcheck disable=SC2086
+  sudo apt-get install -y -qq $MISSING_PKGS || true
 fi
 
 # 1. Papel de parede azul-petróleo escuro
@@ -219,99 +226,55 @@ gtk-application-prefer-dark-theme=1
 gtk-font-name=Sans 9
 EOF
 
-# 6. Seletor centralizado de aplicativos de /usr/share/applications
-cat <<'EOF' > "$HOME/.config/tint2/app-launcher-center.sh"
+# 6. Helper para abrir o navegador padrão do sistema
+cat <<'EOF' > "$HOME/.config/tint2/open-default-browser.sh"
 #!/bin/sh
-if command -v xfce4-appfinder >/dev/null 2>&1; then
-  exec xfce4-appfinder
+if command -v xdg-settings >/dev/null 2>&1; then
+  DEF_BROWSER=$(xdg-settings get default-web-browser 2>/dev/null || true)
+  if [ -n "$DEF_BROWSER" ]; then
+    for d in "$HOME/.local/share/applications/$DEF_BROWSER" "/usr/share/applications/$DEF_BROWSER" "/usr/local/share/applications/$DEF_BROWSER"; do
+      if [ -f "$d" ]; then
+        CMD=$(awk -F= '/^Exec=/ {sub(/^[[:space:]]+|[[:space:]]+$/, "", $2); gsub(/ %[a-zA-Z]/, "", $2); print $2; exit}' "$d")
+        if [ -n "$CMD" ]; then
+          eval "exec $CMD"
+        fi
+      fi
+    done
+  fi
 fi
 
-python3 - <<'PY' 2>/dev/null || exec xfce4-terminal
-import glob, os, subprocess, tkinter as tk
+if command -v x-www-browser >/dev/null 2>&1; then
+  exec x-www-browser
+elif command -v sensible-browser >/dev/null 2>&1; then
+  exec sensible-browser
+elif command -v xdg-open >/dev/null 2>&1; then
+  exec xdg-open "https://www.debian.org"
+fi
 
-apps = {}
-for d in ["/usr/share/applications", os.path.expanduser("~/.local/share/applications")]:
-    for path in glob.glob(os.path.join(d, "*.desktop")):
-        name = None
-        exec_cmd = None
-        no_display = False
-        try:
-            with open(path, "r", encoding="utf-8", errors="ignore") as f:
-                in_main = False
-                for line in f:
-                    line = line.strip()
-                    if line.startswith("[") and line.endswith("]"):
-                        in_main = (line == "[Desktop Entry]")
-                        continue
-                    if not in_main or "=" not in line:
-                        continue
-                    k, v = line.split("=", 1)
-                    if k == "NoDisplay" and v.strip().lower() == "true":
-                        no_display = True
-                    elif k == "Name" and name is None:
-                        name = v.strip()
-                    elif k == "Exec" and exec_cmd is None:
-                        cleaned = " ".join(tok for tok in v.strip().split() if not tok.startswith("%"))
-                        exec_cmd = cleaned
-        except Exception:
-            continue
-        if not no_display and name and exec_cmd:
-            apps[name] = exec_cmd
-
-sorted_names = sorted(apps.keys(), key=str.lower)
-
-root = tk.Tk()
-root.title("Aplicativos")
-root.configure(bg="#0c222b")
-w, h = 440, 480
-sw = root.winfo_screenwidth()
-sh = root.winfo_screenheight()
-x = max(0, (sw - w) // 2)
-y = max(0, (sh - h) // 2)
-root.geometry(f"{w}x{h}+{x}+{y}")
-
-lbl = tk.Label(root, text="Aplicativos", bg="#0c222b", fg="#ffffff", font=("Sans", 11, "bold"))
-lbl.pack(pady=(10, 6))
-
-var = tk.StringVar()
-ent = tk.Entry(root, textvariable=var, bg="#102b36", fg="#ffffff", insertbackground="#ffffff", font=("Sans", 10), relief="solid", borderwidth=1)
-ent.pack(fill="x", padx=12, pady=(0, 8))
-ent.focus_set()
-
-lb = tk.Listbox(root, bg="#102b36", fg="#dce7ec", selectbackground="#235b70", selectforeground="#ffffff", font=("Sans", 10), borderwidth=1, relief="solid")
-lb.pack(fill="both", expand=True, padx=12, pady=(0, 10))
-
-def refresh_list(*args):
-    q = var.get().strip().lower()
-    lb.delete(0, tk.END)
-    for k in sorted_names:
-        if not q or q in k.lower():
-            lb.insert(tk.END, k)
-    if lb.size() > 0:
-        lb.selection_set(0)
-
-var.trace_add("write", refresh_list)
-refresh_list()
-
-def launch_selected(event=None):
-    sel = lb.curselection()
-    if not sel:
-        return
-    cmd = apps.get(lb.get(sel[0]))
-    if cmd:
-        subprocess.Popen(["sh", "-c", cmd], start_new_session=True)
-        root.destroy()
-
-lb.bind("<Double-Button-1>", launch_selected)
-lb.bind("<Return>", launch_selected)
-ent.bind("<Return>", launch_selected)
-root.bind("<Escape>", lambda e: root.destroy())
-root.mainloop()
-PY
+for b in firefox-esr firefox chromium google-chrome epiphany; do
+  if command -v "$b" >/dev/null 2>&1; then
+    exec "$b"
+  fi
+done
 EOF
-chmod +x "$HOME/.config/tint2/app-launcher-center.sh"
+chmod +x "$HOME/.config/tint2/open-default-browser.sh"
 
-# 7. Métricas à direita da barra superior
+# 7. Espaçador dinâmico para empurrar CPU/RAM/Online/IP para o canto superior direito
+cat <<'EOF' > "$HOME/.config/tint2/top-spacer.sh"
+#!/bin/sh
+PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
+if [ -z "$PX_W" ]; then
+  PX_W=1366
+fi
+SPACES=$(( (PX_W - 860) / 7 ))
+if [ "$SPACES" -lt 4 ]; then
+  SPACES=4
+fi
+printf "%*s" "$SPACES" ""
+EOF
+chmod +x "$HOME/.config/tint2/top-spacer.sh"
+
+# 8. Métricas à direita da barra superior
 cat <<'EOF' > "$HOME/.config/tint2/top-metrics.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
@@ -358,26 +321,26 @@ else
   IP="sem IP"
 fi
 
-printf "     CPU: %s%%   |   RAM: %s GiB / %s GiB (%s)   |   %s   |   IP: %s  " \
+printf "CPU: %s%%   |   RAM: %s GiB / %s GiB (%s)   |   %s   |   IP: %s  " \
   "$CPU" "$RAM_USED" "$RAM_TOT" "$RAM_PCT" "$NET" "$IP"
 EOF
 chmod +x "$HOME/.config/tint2/top-metrics.sh"
 
-# 8. Painel superior: cada item tem seu próprio comando independente
+# 9. Painel superior: Aplicativos -> wofi, Navegador de Web -> navegador padrão, métricas à direita
 cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
 rounded = 0
 border_width = 1
 background_color = #0c222b 92
 border_color = #1e3e4b 80
 
-panel_items = EEEEEEEEEE
+panel_items = EEEEEEEEEEE
 panel_size = 100% 30
 panel_position = top center horizontal
 panel_layer = bottom
 panel_background_id = 1
 font_shadow = 0
 
-# 1: Aplicativos
+# 1: Aplicativos (wofi)
 execp = new
 execp_name = menu_apps
 execp_command = printf "  Aplicativos"
@@ -386,7 +349,7 @@ execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 0
-execp_lclick_command = $HOME/.config/tint2/app-launcher-center.sh
+execp_lclick_command = sh -c 'if command -v wofi >/dev/null 2>&1; then exec wofi --show drun; elif command -v rofi >/dev/null 2>&1; then exec rofi -show drun; elif command -v xfce4-appfinder >/dev/null 2>&1; then exec xfce4-appfinder; fi'
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
 execp_padding = 4 0
@@ -439,7 +402,7 @@ execp_padding = 0 0
 execp_background_id = 0
 execp_centered = 0
 
-# 5: Navegador de Web (Firefox)
+# 5: Navegador de Web (navegador padrão do sistema)
 execp = new
 execp_name = menu_web
 execp_command = printf "Navegador de Web"
@@ -448,7 +411,7 @@ execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 0
-execp_lclick_command = sh -c 'if command -v firefox >/dev/null 2>&1; then exec firefox; elif command -v firefox-esr >/dev/null 2>&1; then exec firefox-esr; else exec xfce4-terminal; fi'
+execp_lclick_command = $HOME/.config/tint2/open-default-browser.sh
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
 execp_padding = 2 0
@@ -517,7 +480,22 @@ execp_padding = 2 0
 execp_background_id = 0
 execp_centered = 0
 
-# 10: Métricas
+# 10: Espaçador para levar métricas ao canto direito
+execp = new
+execp_name = top_spacer
+execp_command = $HOME/.config/tint2/top-spacer.sh
+execp_interval = 10
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 0 0
+execp_background_id = 0
+execp_centered = 0
+
+# 11: Métricas à direita
 execp = new
 execp_name = top_metrics
 execp_command = $HOME/.config/tint2/top-metrics.sh
@@ -533,7 +511,7 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 9. Scripts da barra inferior
+# 10. Scripts da barra inferior
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -672,7 +650,7 @@ clock_padding = 12 2
 clock_background_id = 0
 EOF
 
-# 10. Conky lateral direito
+# 11. Conky lateral direito
 cat <<'EOF' > "$HOME/.config/conky/conky.conf"
 conky.config = {
     own_window = true,
@@ -717,7 +695,7 @@ ${hr 1}
 ]];
 EOF
 
-# 11. Autostart do Openbox
+# 12. Autostart do Openbox
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
@@ -749,4 +727,4 @@ killall -q conky 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: cada item do menu superior tem seu próprio comando independente."
+echo "Configuração atualizada: Aplicativos -> wofi, Navegador -> navegador padrão e métricas à direita."
