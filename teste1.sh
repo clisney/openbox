@@ -4,6 +4,7 @@ set -euo pipefail
 mkdir -p "$HOME/.config/openbox" \
          "$HOME/.config/tint2" \
          "$HOME/.config/conky" \
+         "$HOME/.config/pcmanfm/default" \
          "$HOME/.config/gtk-3.0" \
          "$HOME/.local/share/applications" \
          "$HOME/.local/share/backgrounds"
@@ -12,6 +13,15 @@ DOCS_DIR="$HOME/Documentos"
 [ -d "$HOME/Documents" ] && DOCS_DIR="$HOME/Documents"
 DOWN_DIR="$HOME/Downloads"
 WALLPAPER="$HOME/.local/share/backgrounds/openbox-petrol.png"
+
+# Detecta pasta real da área de trabalho sem instalar xdg-user-dirs
+DESKTOP_DIR="$HOME/Desktop"
+if [ -d "$HOME/Área de trabalho" ]; then
+  DESKTOP_DIR="$HOME/Área de trabalho"
+elif [ -d "$HOME/Área de Trabalho" ]; then
+  DESKTOP_DIR="$HOME/Área de Trabalho"
+fi
+mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
 # 1. Gera papel de parede azul-petróleo escuro
 if python3 -c "import PIL" 2>/dev/null; then
@@ -36,7 +46,7 @@ elif command -v convert >/dev/null 2>&1; then
   convert -size 1920x1080 gradient:"#082631-#0f3c4b" "$WALLPAPER"
 fi
 
-# 2. Cria os 5 lançadores clicáveis da barra superior em ~/.local/share/applications
+# 2. Cria os 5 lançadores clicáveis da barra superior
 cat <<'EOF' > "$HOME/.local/share/applications/ob-aplicativos.desktop"
 [Desktop Entry]
 Type=Application
@@ -84,7 +94,106 @@ EOF
 
 chmod +x "$HOME/.local/share/applications/ob-"*.desktop
 
-# 3. Garante 2 áreas de trabalho no Openbox rc.xml
+# 3. Cria os 4 atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
+rm -f "$DESKTOP_DIR"/01-*.desktop "$DESKTOP_DIR"/02-*.desktop "$DESKTOP_DIR"/03-*.desktop "$DESKTOP_DIR"/04-*.desktop \
+      "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop"
+
+cat <<EOF > "$DESKTOP_DIR/Home.desktop"
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Home
+Comment=Pasta pessoal
+Exec=thunar "$HOME"
+Icon=folder-home
+Terminal=false
+Categories=System;FileManager;
+EOF
+
+cat <<EOF > "$DESKTOP_DIR/Documentos.desktop"
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Documentos
+Comment=Documentos
+Exec=thunar "$DOCS_DIR"
+Icon=folder-documents
+Terminal=false
+Categories=System;FileManager;
+EOF
+
+cat <<EOF > "$DESKTOP_DIR/Downloads.desktop"
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Downloads
+Comment=Downloads
+Exec=thunar "$DOWN_DIR"
+Icon=folder-downloads
+Terminal=false
+Categories=System;FileManager;
+EOF
+
+cat <<'EOF' > "$DESKTOP_DIR/Lixeira.desktop"
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Lixeira
+Comment=Lixeira
+Exec=thunar trash:///
+Icon=user-trash
+Terminal=false
+Categories=System;FileManager;
+EOF
+
+chmod +x "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"
+
+if command -v gio >/dev/null 2>&1; then
+  for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"; do
+    gio set "$f" metadata::trusted true 2>/dev/null || true
+  done
+fi
+
+# 4. Configura pcmanfm para executar .desktop direto sem perguntar ("Executar arquivo")
+cat <<'EOF' > "$HOME/.config/pcmanfm/default/pcmanfm.conf"
+[config]
+bm_open_method=0
+quick_exec=1
+EOF
+
+cat <<EOF > "$HOME/.config/pcmanfm/default/desktop-items-0.conf"
+[*]
+wallpaper_mode=color
+wallpaper_common=1
+desktop_bg=#092934
+desktop_fg=#e6eff2
+desktop_shadow=#05171e
+desktop_font=Sans 9
+show_wm_menu=0
+sort=none;ascending;
+show_documents=0
+show_trash=0
+show_mounts=0
+quick_exec=1
+
+[Home.desktop]
+x=24
+y=48
+
+[Documentos.desktop]
+x=24
+y=156
+
+[Downloads.desktop]
+x=24
+y=264
+
+[Lixeira.desktop]
+x=24
+y=372
+EOF
+
+# 5. Garante 2 áreas de trabalho no Openbox rc.xml
 RC_XML="$HOME/.config/openbox/rc.xml"
 if [ ! -f "$RC_XML" ] && [ -f /etc/xdg/openbox/rc.xml ]; then
   cp /etc/xdg/openbox/rc.xml "$RC_XML"
@@ -133,14 +242,14 @@ tree.write(path, encoding="utf-8", xml_declaration=True)
 PY
 fi
 
-# 4. Preferência de tema escuro no GTK 3
+# 6. Preferência de tema escuro no GTK 3
 cat <<'EOF' > "$HOME/.config/gtk-3.0/settings.ini"
 [Settings]
 gtk-application-prefer-dark-theme=1
 gtk-font-name=Sans 9
 EOF
 
-# 5. Script de clique na barra superior
+# 7. Script de clique na barra superior
 cat <<'EOF' > "$HOME/.config/tint2/top-click.sh"
 #!/bin/sh
 X=${PANEL_EXECP_CLICK_X:-0}
@@ -163,7 +272,7 @@ fi
 EOF
 chmod +x "$HOME/.config/tint2/top-click.sh"
 
-# 6. Script da barra superior com CPU em tempo real (delta de /proc/stat)
+# 8. Script da barra superior com CPU em tempo real
 cat <<'EOF' > "$HOME/.config/tint2/top-bar.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
@@ -222,7 +331,7 @@ printf "%s%s%s" "$LEFT" "$PAD" "$RIGHT"
 EOF
 chmod +x "$HOME/.config/tint2/top-bar.sh"
 
-# 7. Painel superior (tint2)
+# 9. Painel superior (tint2) — execp_continuous = 0 para não exibir mensagens internas
 cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
 rounded = 0
 border_width = 1
@@ -252,19 +361,24 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 8. Painel inferior (tint2) compacto quando há várias janelas/abas abertas
+# 10. Painel inferior (tint2) — áreas de trabalho em relevo (S), tarefas compactas (T), bandeja (I) e relógio (C)
 cat <<'EOF' > "$HOME/.config/tint2/tint2-bottom.tint2rc"
 rounded = 0
 border_width = 1
 background_color = #0c222b 92
 border_color = #1e3e4b 80
 
-rounded = 0
+rounded = 2
 border_width = 1
-background_color = #194252 95
-border_color = #367891 95
+background_color = #1c4c5e 98
+border_color = #58a6c4 95
 
-panel_items = STC
+rounded = 2
+border_width = 1
+background_color = #102a34 90
+border_color = #295668 85
+
+panel_items = STIC
 panel_size = 100% 28
 panel_position = bottom center horizontal
 panel_layer = bottom
@@ -273,10 +387,10 @@ font_shadow = 0
 
 pager_mode = multi
 pager_padding = 8 2 6
-pager_background_id = 0
+pager_background_id = 3
 pager_active_background_id = 2
 pager_font = Sans Bold 9
-pager_font_color = #9ab0b9 100
+pager_font_color = #b5cbd3 100
 pager_active_font_color = #ffffff 100
 
 taskbar_mode = single_desktop
@@ -293,6 +407,11 @@ task_background_id = 0
 task_font = Sans 8
 task_font_color = #cfdbe0 100
 
+systray_padding = 6 2 4
+systray_background_id = 0
+systray_icon_size = 16
+systray_icon_asb = 100 0 0
+
 time1_format = %H:%M
 time1_font = Sans Bold 9
 clock_font_color = #e6eff2 100
@@ -300,7 +419,7 @@ clock_padding = 10 2
 clock_background_id = 0
 EOF
 
-# 9. Conky lateral direito
+# 11. Conky lateral direito
 cat <<'EOF' > "$HOME/.config/conky/conky.conf"
 conky.config = {
     own_window = true,
@@ -345,7 +464,7 @@ ${hr 1}
 ]];
 EOF
 
-# 10. Autostart do Openbox (sem pcmanfm)
+# 12. Autostart do Openbox (inclui applets de volume/rede se instalados)
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
@@ -365,13 +484,30 @@ elif command -v xprop >/dev/null 2>&1; then
     xprop -root -f _NET_NUMBER_OF_DESKTOPS 32c -set _NET_NUMBER_OF_DESKTOPS 2 2>/dev/null || true
 fi
 
+killall -q pcmanfm 2>/dev/null || true
+(sleep 0.4 && pcmanfm --desktop &)
+
 killall -q tint2 2>/dev/null || true
 (sleep 0.6 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc") &
 (sleep 0.8 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc") &
 
 killall -q conky 2>/dev/null || true
 (sleep 1.1 && conky -c "$HOME/.config/conky/conky.conf") &
+
+# Applets opcionais na bandeja (volume e rede), se estiverem instalados no sistema
+if command -v pasystray >/dev/null 2>&1; then
+    killall -q pasystray 2>/dev/null || true
+    (sleep 1.4 && pasystray &)
+elif command -v volumeicon >/dev/null 2>&1; then
+    killall -q volumeicon 2>/dev/null || true
+    (sleep 1.4 && volumeicon &)
+fi
+
+if command -v nm-applet >/dev/null 2>&1; then
+    killall -q nm-applet 2>/dev/null || true
+    (sleep 1.5 && nm-applet &)
+fi
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada sem pcmanfm/xdg-user-dirs e com barra inferior compacta."
+echo "Configuração atualizada com execução direta dos atalhos e ajustes na barra inferior."
