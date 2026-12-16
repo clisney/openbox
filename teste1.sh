@@ -22,7 +22,7 @@ elif [ -d "$HOME/Área de Trabalho" ]; then
 fi
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
-# 1. Instala apenas pasystray e wmctrl se ainda não estiverem instalados (sem network-manager)
+# 1. Instala apenas pasystray e wmctrl se ainda não estiverem instalados (sem pacotes de rede)
 MISSING_PKGS=""
 for pkg in pasystray wmctrl; do
   if ! dpkg -s "$pkg" >/dev/null 2>&1; then
@@ -164,7 +164,7 @@ chmod +x "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP
 if command -v gio >/dev/null 2>&1; then
   for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"; do
     gio set "$f" metadata::trusted true 2>/dev/null || true
-  done
+  fi
 fi
 
 # 5. Configuração do pcmanfm
@@ -397,7 +397,7 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 11. Painel inferior (tint2)
+# 11. Painel inferior (tint2): áreas 1 e 2 em relevo (S), tarefas (T), bandeja à direita (I) e relógio (C)
 cat <<'EOF' > "$HOME/.config/tint2/tint2-bottom.tint2rc"
 rounded = 0
 border_width = 1
@@ -406,13 +406,13 @@ border_color = #1e3e4b 80
 
 rounded = 3
 border_width = 1
-background_color = #245f75 100
-border_color = #7ac6e3 100
+background_color = #2b738d 100
+border_color = #9be0fa 100
 
 rounded = 3
 border_width = 1
-background_color = #133442 95
-border_color = #3b7b94 90
+background_color = #143947 100
+border_color = #4791ad 95
 
 panel_items = STIC
 panel_size = 100% 28
@@ -421,12 +421,12 @@ panel_layer = bottom
 panel_background_id = 1
 font_shadow = 0
 
-pager_mode = multi
-pager_padding = 10 2 8
+pager_mode = single
+pager_padding = 12 2 8
 pager_background_id = 3
 pager_active_background_id = 2
 pager_font = Sans Bold 9
-pager_font_color = #c4dae2 100
+pager_font_color = #d3e5ec 100
 pager_active_font_color = #ffffff 100
 
 taskbar_mode = single_desktop
@@ -446,7 +446,7 @@ task_font_color = #cfdbe0 100
 systray_padding = 8 2 6
 systray_background_id = 0
 systray_sort = right2left
-systray_icon_size = 16
+systray_icon_size = 18
 systray_icon_asb = 100 0 0
 
 time1_format = %H:%M
@@ -501,7 +501,7 @@ ${hr 1}
 ]];
 EOF
 
-# 13. Autostart do Openbox (sem iniciar nm-applet)
+# 13. Autostart do Openbox (sem baixar pacotes de rede)
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
@@ -538,7 +538,16 @@ elif command -v volumeicon >/dev/null 2>&1; then
     killall -q volumeicon 2>/dev/null || true
     (sleep 1.5 && volumeicon &)
 fi
+
+# Inicia applet de rede apenas se já estiver instalado localmente
+if command -v wicd-gtk >/dev/null 2>&1; then
+    killall -q wicd-gtk 2>/dev/null || true
+    (sleep 1.6 && wicd-gtk --tray &)
+elif command -v connman-gtk >/dev/null 2>&1; then
+    killall -q connman-gtk 2>/dev/null || true
+    (sleep 1.6 && connman-gtk --tray &)
+fi
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada sem erro de sintaxe e sem baixar network-manager."
+echo "Configuração atualizada com áreas de trabalho 1 e 2 em relevo e bandeja ajustada."
