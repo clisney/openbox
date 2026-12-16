@@ -25,7 +25,7 @@ fi
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
 MISSING_PKGS=""
-for pkg in wmctrl rofi xdotool; do
+for pkg in wmctrl rofi; do
   if ! dpkg -s "$pkg" >/dev/null 2>&1; then
     MISSING_PKGS="$MISSING_PKGS $pkg"
   fi
@@ -274,7 +274,7 @@ done
 EOF
 chmod +x "$HOME/.config/tint2/open-default-browser.sh"
 
-# 8. Espaçador ajustado para o IP ficar completo com margem igual à da hora
+# 8. Espaçador na mesma posição da Captura de Tela (39)
 cat <<'EOF' > "$HOME/.config/tint2/top-spacer.sh"
 #!/bin/sh
 PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
@@ -289,7 +289,7 @@ printf "%*s" "$SPACES" ""
 EOF
 chmod +x "$HOME/.config/tint2/top-spacer.sh"
 
-# 9. Métricas com margem à direita igual à da hora
+# 9. Métricas à direita da barra superior
 cat <<'EOF' > "$HOME/.config/tint2/top-metrics.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
@@ -671,31 +671,90 @@ clock_padding = 12 2
 clock_background_id = 0
 EOF
 
-# 12. Observador de hover puro via xdotool (sem tkinter) com gravação atômica
+# 12. Observador de hover direto via libX11 (XQueryPointer) com gravação atômica
 cat <<'EOF' > "$HOME/.config/tint2/top-hover-cursor.py"
 #!/usr/bin/env python3
+import ctypes
 import os
 import subprocess
 import time
+
+if not os.environ.get("DISPLAY"):
+    os.environ["DISPLAY"] = ":0"
 
 USER_NAME = os.environ.get("USER") or "user"
 STATE_FILE = f"/tmp/tint2-hover-{USER_NAME}.state"
 TMP_FILE = f"{STATE_FILE}.tmp"
 
-def get_pointer():
-    try:
-        out = subprocess.check_output(["xdotool", "getmouselocation"], stderr=subprocess.DEVNULL, text=True)
-        x = y = None
-        for part in out.split():
-            if part.startswith("x:"):
-                x = int(part.split(":", 1)[1])
-            elif part.startswith("y:"):
-                y = int(part.split(":", 1)[1])
-        if x is not None and y is not None:
-            return x, y
-    except Exception:
-        pass
-    return None
+class X11Pointer:
+    def __init__(self):
+        self.lib = None
+        self.dpy = None
+        self.root = None
+        try:
+            lib = ctypes.CDLL("libX11.so.6")
+            lib.XOpenDisplay.argtypes = [ctypes.c_char_p]
+            lib.XOpenDisplay.restype = ctypes.c_void_p
+            lib.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+            lib.XDefaultRootWindow.restype = ctypes.c_ulong
+            lib.XQueryPointer.argtypes = [
+                ctypes.c_void_p,
+                ctypes.c_ulong,
+                ctypes.POINTER(ctypes.c_ulong),
+                ctypes.POINTER(ctypes.c_ulong),
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_uint),
+            ]
+            lib.XQueryPointer.restype = ctypes.c_int
+            lib.XCloseDisplay.argtypes = [ctypes.c_void_p]
+
+            dpy = lib.XOpenDisplay(os.environ["DISPLAY"].encode("utf-8"))
+            if dpy:
+                self.lib = lib
+                self.dpy = dpy
+                self.root = lib.XDefaultRootWindow(dpy)
+        except Exception:
+            self.lib = None
+            self.dpy = None
+
+    def query(self):
+        if not self.lib or not self.dpy:
+            return None
+        try:
+            root_ret = ctypes.c_ulong()
+            child_ret = ctypes.c_ulong()
+            root_x = ctypes.c_int()
+            root_y = ctypes.c_int()
+            win_x = ctypes.c_int()
+            win_y = ctypes.c_int()
+            mask = ctypes.c_uint()
+            ok = self.lib.XQueryPointer(
+                self.dpy,
+                self.root,
+                ctypes.byref(root_ret),
+                ctypes.byref(child_ret),
+                ctypes.byref(root_x),
+                ctypes.byref(root_y),
+                ctypes.byref(win_x),
+                ctypes.byref(win_y),
+                ctypes.byref(mask),
+            )
+            if ok:
+                return int(root_x.value), int(root_y.value)
+        except Exception:
+            pass
+        return None
+
+    def close(self):
+        if self.lib and self.dpy:
+            try:
+                self.lib.XCloseDisplay(self.dpy)
+            except Exception:
+                pass
+            self.dpy = None
 
 def detect_item(x, y):
     if y < 0 or y > 30:
@@ -729,15 +788,19 @@ def set_cursor(mode):
 write_state("")
 set_cursor("left_ptr")
 last_item = ""
+ptr = X11Pointer()
 
-while True:
-    pos = get_pointer()
-    item = detect_item(pos[0], pos[1]) if pos is not None else ""
-    if item != last_item:
-        write_state(item)
-        set_cursor("hand2" if item else "left_ptr")
-        last_item = item
-    time.sleep(0.05)
+try:
+    while True:
+        pos = ptr.query()
+        item = detect_item(pos[0], pos[1]) if pos is not None else ""
+        if item != last_item:
+            write_state(item)
+            set_cursor("hand2" if item else "left_ptr")
+            last_item = item
+        time.sleep(0.05)
+finally:
+    ptr.close()
 EOF
 chmod +x "$HOME/.config/tint2/top-hover-cursor.py"
 
@@ -788,6 +851,8 @@ EOF
 
 # 14. Autostart do Openbox
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
+export DISPLAY="${DISPLAY:-:0}"
+
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
 elif [ -x /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 ]; then
@@ -818,8 +883,8 @@ pkill -f top-hover-cursor.py 2>/dev/null || true
 (sleep 0.8 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc" &)
 (sleep 1.2 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc" &)
 (sleep 1.6 && conky -c "$HOME/.config/conky/conky.conf" &)
-(sleep 1.8 && python3 "$HOME/.config/tint2/top-hover-cursor.py" &)
+(sleep 1.8 && DISPLAY="${DISPLAY:-:0}" python3 "$HOME/.config/tint2/top-hover-cursor.py" &)
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: IP visível por completo e hover verde sem depender de clique."
+echo "Configuração atualizada: posição das métricas mantida e hover verde escuro via X11."
