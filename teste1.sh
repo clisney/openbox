@@ -274,14 +274,14 @@ done
 EOF
 chmod +x "$HOME/.config/tint2/open-default-browser.sh"
 
-# 8. Espaçador calibrado para ficar a ~5px da borda direita
+# 8. Espaçador calibrado para ficar a ~15px da borda direita
 cat <<'EOF' > "$HOME/.config/tint2/top-spacer.sh"
 #!/bin/sh
 PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
 if [ -z "$PX_W" ]; then
   PX_W=1366
 fi
-SPACES=$(( (PX_W - 600) / 6 ))
+SPACES=$(( (PX_W - 660) / 6 ))
 if [ "$SPACES" -lt 4 ]; then
   SPACES=4
 fi
@@ -289,7 +289,7 @@ printf "%*s" "$SPACES" ""
 EOF
 chmod +x "$HOME/.config/tint2/top-spacer.sh"
 
-# 9. Métricas encostadas à direita com folga mínima de ~5px
+# 9. Métricas posicionadas a ~15px do canto superior direito
 cat <<'EOF' > "$HOME/.config/tint2/top-metrics.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
@@ -336,7 +336,7 @@ else
   IP="sem IP"
 fi
 
-printf "CPU: %s%% | RAM: %s GiB / %s GiB (%s) | %s | IP: %s " \
+printf "CPU: %s%% | RAM: %s GiB / %s GiB (%s) | %s | IP: %s  " \
   "$CPU" "$RAM_USED" "$RAM_TOT" "$RAM_PCT" "$NET" "$IP"
 EOF
 chmod +x "$HOME/.config/tint2/top-metrics.sh"
@@ -888,4 +888,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: métricas posicionadas a ~5px do canto superior direito."
+echo "Configuração atualizada: métricas posicionadas a ~15px do canto superior direito."
