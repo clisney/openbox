@@ -219,7 +219,7 @@ gtk-application-prefer-dark-theme=1
 gtk-font-name=Sans 9
 EOF
 
-# 6. Seletor centralizado de aplicativos instalados para o item "Aplicativos"
+# 6. Seletor centralizado de aplicativos de /usr/share/applications
 cat <<'EOF' > "$HOME/.config/tint2/app-launcher-center.sh"
 #!/bin/sh
 if command -v xfce4-appfinder >/dev/null 2>&1; then
@@ -258,24 +258,40 @@ for d in ["/usr/share/applications", os.path.expanduser("~/.local/share/applicat
         if not no_display and name and exec_cmd:
             apps[name] = exec_cmd
 
+sorted_names = sorted(apps.keys(), key=str.lower)
+
 root = tk.Tk()
 root.title("Aplicativos")
 root.configure(bg="#0c222b")
-w, h = 420, 460
+w, h = 440, 480
 sw = root.winfo_screenwidth()
 sh = root.winfo_screenheight()
 x = max(0, (sw - w) // 2)
 y = max(0, (sh - h) // 2)
 root.geometry(f"{w}x{h}+{x}+{y}")
 
-lbl = tk.Label(root, text="Aplicativos instalados", bg="#0c222b", fg="#ffffff", font=("Sans", 11, "bold"))
+lbl = tk.Label(root, text="Aplicativos", bg="#0c222b", fg="#ffffff", font=("Sans", 11, "bold"))
 lbl.pack(pady=(10, 6))
+
+var = tk.StringVar()
+ent = tk.Entry(root, textvariable=var, bg="#102b36", fg="#ffffff", insertbackground="#ffffff", font=("Sans", 10), relief="solid", borderwidth=1)
+ent.pack(fill="x", padx=12, pady=(0, 8))
+ent.focus_set()
 
 lb = tk.Listbox(root, bg="#102b36", fg="#dce7ec", selectbackground="#235b70", selectforeground="#ffffff", font=("Sans", 10), borderwidth=1, relief="solid")
 lb.pack(fill="both", expand=True, padx=12, pady=(0, 10))
 
-for k in sorted(apps.keys(), key=str.lower):
-    lb.insert(tk.END, k)
+def refresh_list(*args):
+    q = var.get().strip().lower()
+    lb.delete(0, tk.END)
+    for k in sorted_names:
+        if not q or q in k.lower():
+            lb.insert(tk.END, k)
+    if lb.size() > 0:
+        lb.selection_set(0)
+
+var.trace_add("write", refresh_list)
+refresh_list()
 
 def launch_selected(event=None):
     sel = lb.curselection()
@@ -288,6 +304,7 @@ def launch_selected(event=None):
 
 lb.bind("<Double-Button-1>", launch_selected)
 lb.bind("<Return>", launch_selected)
+ent.bind("<Return>", launch_selected)
 root.bind("<Escape>", lambda e: root.destroy())
 root.mainloop()
 PY
@@ -341,19 +358,19 @@ else
   IP="sem IP"
 fi
 
-printf "CPU: %s%%   |   RAM: %s GiB / %s GiB (%s)   |   %s   |   IP: %s  " \
+printf "     CPU: %s%%   |   RAM: %s GiB / %s GiB (%s)   |   %s   |   IP: %s  " \
   "$CPU" "$RAM_USED" "$RAM_TOT" "$RAM_PCT" "$NET" "$IP"
 EOF
 chmod +x "$HOME/.config/tint2/top-metrics.sh"
 
-# 8. Painel superior com cada item do menu tendo seu próprio comando de clique
+# 8. Painel superior: cada item tem seu próprio comando independente
 cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
 rounded = 0
 border_width = 1
 background_color = #0c222b 92
 border_color = #1e3e4b 80
 
-panel_items = EEEEEEEE
+panel_items = EEEEEEEEEE
 panel_size = 100% 30
 panel_position = top center horizontal
 panel_layer = bottom
@@ -376,7 +393,7 @@ execp_padding = 4 0
 execp_background_id = 0
 execp_centered = 0
 
-# 2: Separador
+# 2: Separador 1
 execp = new
 execp_name = sep1
 execp_command = printf "   |   "
@@ -407,7 +424,7 @@ execp_padding = 2 0
 execp_background_id = 0
 execp_centered = 0
 
-# 4: Separador
+# 4: Separador 2
 execp = new
 execp_name = sep2
 execp_command = printf "   |   "
@@ -438,7 +455,7 @@ execp_padding = 2 0
 execp_background_id = 0
 execp_centered = 0
 
-# 6: Separador
+# 6: Separador 3
 execp = new
 execp_name = sep3
 execp_command = printf "   |   "
@@ -453,23 +470,54 @@ execp_padding = 0 0
 execp_background_id = 0
 execp_centered = 0
 
-# 7: Arquivo (pcmanfm) e Editor de texto (mousepad) + métricas à direita
+# 7: Arquivo (pcmanfm)
 execp = new
-execp_name = menu_file_edit
-execp_command = printf "Arquivo   |   Editor de texto"
+execp_name = menu_file
+execp_command = printf "Arquivo"
 execp_interval = 3600
 execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 0
 execp_lclick_command = pcmanfm
-execp_rclick_command = mousepad
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
 execp_padding = 2 0
 execp_background_id = 0
 execp_centered = 0
 
+# 8: Separador 4
+execp = new
+execp_name = sep4
+execp_command = printf "   |   "
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_font = Sans 9
+execp_font_color = #587b89 100
+execp_padding = 0 0
+execp_background_id = 0
+execp_centered = 0
+
+# 9: Editor de texto (mousepad)
+execp = new
+execp_name = menu_editor
+execp_command = printf "Editor de texto"
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_lclick_command = mousepad
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 2 0
+execp_background_id = 0
+execp_centered = 0
+
+# 10: Métricas
 execp = new
 execp_name = top_metrics
 execp_command = $HOME/.config/tint2/top-metrics.sh
@@ -485,7 +533,7 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 9. Scripts da barra inferior: áreas 1 e 2, rede (abre configuração de rede) e volume (abre volume)
+# 9. Scripts da barra inferior
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -701,4 +749,4 @@ killall -q conky 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: menus superiores separados, rede/volume separados e atalhos da área de trabalho corrigidos."
+echo "Configuração atualizada: cada item do menu superior tem seu próprio comando independente."
