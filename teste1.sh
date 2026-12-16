@@ -22,7 +22,20 @@ elif [ -d "$HOME/Área de Trabalho" ]; then
 fi
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
-# 1. Gera papel de parede azul-petróleo escuro
+# 1. Instala applets de bandeja (volume e rede) se não estiverem instalados
+MISSING_PKGS=""
+for pkg in pasystray network-manager-gnome; do
+  if ! dpkg -s "$pkg" >/dev/null 2>&1; then
+    MISSING_PKGS="$MISSING_PKGS $pkg"
+  fi
+done
+if [ -n "$MISSING_PKGS" ]; then
+  echo "Instalando pacotes de bandeja (volume e rede):$MISSING_PKGS"
+  sudo apt-get update -qq
+  sudo apt-get install -y -qq $MISSING_PKGS || true
+fi
+
+# 2. Gera papel de parede azul-petróleo escuro
 if python3 -c "import PIL" 2>/dev/null; then
   python3 - <<'PY'
 from PIL import Image, ImageDraw
@@ -45,55 +58,7 @@ elif command -v convert >/dev/null 2>&1; then
   convert -size 1920x1080 gradient:"#082631-#0f3c4b" "$WALLPAPER"
 fi
 
-# 2. Cria os 5 lançadores clicáveis da barra superior
-cat <<'EOF' > "$HOME/.local/share/applications/ob-aplicativos.desktop"
-[Desktop Entry]
-Type=Application
-Name=Aplicativos
-Exec=sh -c 'xfce4-appfinder 2>/dev/null || xfce4-terminal -e "sh -c '\''compgen -c | sort -u | less'\''"'
-Icon=applications-other
-Terminal=false
-EOF
-
-cat <<'EOF' > "$HOME/.local/share/applications/ob-terminal.desktop"
-[Desktop Entry]
-Type=Application
-Name=Terminal
-Exec=xfce4-terminal
-Icon=utilities-terminal
-Terminal=false
-EOF
-
-cat <<'EOF' > "$HOME/.local/share/applications/ob-navegador.desktop"
-[Desktop Entry]
-Type=Application
-Name=Navegador de Web
-Exec=sh -c 'for b in chromium google-chrome firefox epiphany x-www-browser sensible-browser; do if command -v "$b" >/dev/null 2>&1; then exec "$b"; fi; done; xfce4-terminal'
-Icon=web-browser
-Terminal=false
-EOF
-
-cat <<'EOF' > "$HOME/.local/share/applications/ob-arquivo.desktop"
-[Desktop Entry]
-Type=Application
-Name=Arquivo
-Exec=sh -c 'if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm; else exec thunar; fi'
-Icon=system-file-manager
-Terminal=false
-EOF
-
-cat <<'EOF' > "$HOME/.local/share/applications/ob-editor.desktop"
-[Desktop Entry]
-Type=Application
-Name=Editor de texto
-Exec=mousepad
-Icon=accessories-text-editor
-Terminal=false
-EOF
-
-chmod +x "$HOME/.local/share/applications/ob-"*.desktop
-
-# 3. Cria os 4 atalhos na área de trabalho abrindo direto com pcmanfm (fallback thunar)
+# 3. Cria os 4 atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
 rm -f "$DESKTOP_DIR"/01-*.desktop "$DESKTOP_DIR"/02-*.desktop "$DESKTOP_DIR"/03-*.desktop "$DESKTOP_DIR"/04-*.desktop \
       "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop"
 
@@ -153,11 +118,12 @@ if command -v gio >/dev/null 2>&1; then
   done
 fi
 
-# 4. Configuração do pcmanfm para desktop e execução direta
+# 4. Configura pcmanfm para executar .desktop direto sem perguntar
 cat <<'EOF' > "$HOME/.config/pcmanfm/default/pcmanfm.conf"
 [config]
 bm_open_method=0
 quick_exec=1
+show_internal_volumes=1
 EOF
 
 cat <<EOF > "$HOME/.config/pcmanfm/default/desktop-items-0.conf"
@@ -248,22 +214,46 @@ gtk-application-prefer-dark-theme=1
 gtk-font-name=Sans 9
 EOF
 
-# 7. Script de clique na barra superior
+# 7. Script de clique na barra superior: lê posição X real do ponteiro na tela via Python/Tkinter ou xdotool
 cat <<'EOF' > "$HOME/.config/tint2/top-click.sh"
 #!/bin/sh
-X=${PANEL_EXECP_CLICK_X:-0}
-if [ "$X" -lt 85 ]; then
+X=""
+if command -v xdotool >/dev/null 2>&1; then
+  eval "$(xdotool getmouselocation --shell 2>/dev/null || true)"
+fi
+if [ -z "$X" ]; then
+  X=$(python3 - <<'PY' 2>/dev/null || echo 0
+try:
+    import tkinter as tk
+    r = tk.Tk()
+    r.withdraw()
+    print(r.winfo_pointerx())
+    r.destroy()
+except Exception:
+    print(0)
+PY
+)
+fi
+[ -z "$X" ] && X=0
+
+# Faixas aproximadas na barra superior (fonte Sans 9):
+# 0..105   -> Aplicativos
+# 106..185 -> Terminal
+# 186..335 -> Navegador de Web
+# 336..405 -> Arquivo
+# 406+     -> Editor de texto
+if [ "$X" -lt 105 ]; then
   xfce4-appfinder 2>/dev/null || xfce4-terminal
-elif [ "$X" -lt 150 ]; then
+elif [ "$X" -lt 185 ]; then
   xfce4-terminal
-elif [ "$X" -lt 275 ]; then
+elif [ "$X" -lt 335 ]; then
   for b in chromium google-chrome firefox epiphany x-www-browser sensible-browser; do
     if command -v "$b" >/dev/null 2>&1; then
       exec "$b"
     fi
   done
   xfce4-terminal
-elif [ "$X" -lt 335 ]; then
+elif [ "$X" -lt 405 ]; then
   if command -v pcmanfm >/dev/null 2>&1; then
     exec pcmanfm
   else
@@ -364,7 +354,7 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 10. Painel inferior (tint2) com áreas de trabalho em relevo (S), tarefas (T), bandeja (I) e relógio (C)
+# 10. Painel inferior (tint2) com áreas de trabalho (S), tarefas (T), bandeja (I) e relógio (C)
 cat <<'EOF' > "$HOME/.config/tint2/tint2-bottom.tint2rc"
 rounded = 0
 border_width = 1
@@ -497,7 +487,6 @@ killall -q tint2 2>/dev/null || true
 killall -q conky 2>/dev/null || true
 (sleep 1.1 && conky -c "$HOME/.config/conky/conky.conf") &
 
-# Applets de bandeja (volume e rede), se instalados no sistema
 if command -v pasystray >/dev/null 2>&1; then
     killall -q pasystray 2>/dev/null || true
     (sleep 1.4 && pasystray &)
@@ -513,4 +502,4 @@ fi
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada com pcmanfm nos atalhos e bandeja preparada para volume/rede."
+echo "Configuração atualizada com sucesso."
