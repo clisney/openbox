@@ -352,7 +352,7 @@ PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
 if [ -z "$PX_W" ]; then
   PX_W=1366
 fi
-APPROX_COLS=$(awk -v w="$PX_W" 'BEGIN {printf "%d", w / 6.3}')
+APPROX_COLS=$(awk -v w="$PX_W" 'BEGIN {printf "%d", w / 5.9}')
 SPACES=$((APPROX_COLS - ${#LEFT} - ${#PLAIN_RIGHT}))
 if [ "$SPACES" -lt 4 ]; then
   SPACES=4
@@ -375,14 +375,14 @@ if [ -z "$CUR" ]; then
 fi
 
 if [ "$CUR" = "1" ]; then
-  D1="<span background=\"#0f2b36\" foreground=\"#8da9b4\">  1  </span>"
-  D2="<span background=\"#235b70\" foreground=\"#ffffff\"><b>  2  </b></span>"
+  D1="<span background=\"#0d252f\" foreground=\"#85a2ad\">  1  </span>"
+  D2="<span background=\"#286780\" foreground=\"#ffffff\"><b>  2  </b></span>"
 else
-  D1="<span background=\"#235b70\" foreground=\"#ffffff\"><b>  1  </b></span>"
-  D2="<span background=\"#0f2b36\" foreground=\"#8da9b4\">  2  </span>"
+  D1="<span background=\"#286780\" foreground=\"#ffffff\"><b>  1  </b></span>"
+  D2="<span background=\"#0d252f\" foreground=\"#85a2ad\">  2  </span>"
 fi
 
-printf "%s  %s" "$D1" "$D2"
+printf "%s   %s" "$D1" "$D2"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-workspaces.sh"
 
@@ -412,7 +412,7 @@ else
   NET="Rede: off"
 fi
 
-printf "%s   |   %s    " "$NET" "$VOL"
+printf "%s   |   %s     " "$NET" "$VOL"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-right-status.sh"
 
@@ -453,8 +453,8 @@ border_color = #1e3e4b 80
 
 rounded = 2
 border_width = 1
-background_color = #153c4b 98
-border_color = #4c95b0 95
+background_color = #143947 98
+border_color = #529db8 95
 
 panel_items = ETEC
 panel_size = 100% 28
@@ -510,7 +510,7 @@ execp_centered = 0
 time1_format = %H:%M
 time1_font = Sans Bold 9
 clock_font_color = #e6eff2 100
-clock_padding = 10 2
+clock_padding = 12 2
 clock_background_id = 0
 EOF
 
@@ -591,4 +591,4 @@ killall -q conky 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada com refinamento de relevo e alinhamento das barras."
+echo "Configuração final aplicada com sucesso."
