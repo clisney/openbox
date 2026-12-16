@@ -25,12 +25,12 @@ fi
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
 if ! dpkg -s wmctrl >/dev/null 2>&1; then
-  echo "A instalar wmctrl..."
+  echo "Instalando wmctrl..."
   sudo apt-get update -qq
   sudo apt-get install -y -qq wmctrl || true
 fi
 
-# 1. Gera papel de parede azul-petróleo escuro
+# 1. Papel de parede azul-petróleo escuro
 if python3 -c "import PIL" 2>/dev/null; then
   python3 - <<'PY'
 from PIL import Image, ImageDraw
@@ -53,7 +53,7 @@ elif command -v convert >/dev/null 2>&1; then
   convert -size 1920x1080 gradient:"#082631-#0f3c4b" "$WALLPAPER"
 fi
 
-# 2. Cria os 4 atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
+# 2. Atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
 rm -f "$DESKTOP_DIR"/01-*.desktop "$DESKTOP_DIR"/02-*.desktop "$DESKTOP_DIR"/03-*.desktop "$DESKTOP_DIR"/04-*.desktop \
       "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop"
 
@@ -62,9 +62,10 @@ cat <<EOF > "$DESKTOP_DIR/Home.desktop"
 Version=1.0
 Type=Application
 Name=Home
+GenericName=Home
 Comment=Pasta pessoal
 Exec=pcmanfm "$HOME"
-Icon=folder-home
+Icon=user-home
 Terminal=false
 Categories=System;FileManager;
 EOF
@@ -74,6 +75,7 @@ cat <<EOF > "$DESKTOP_DIR/Documentos.desktop"
 Version=1.0
 Type=Application
 Name=Documentos
+GenericName=Documentos
 Comment=Documentos
 Exec=pcmanfm "$DOCS_DIR"
 Icon=folder-documents
@@ -86,6 +88,7 @@ cat <<EOF > "$DESKTOP_DIR/Downloads.desktop"
 Version=1.0
 Type=Application
 Name=Downloads
+GenericName=Downloads
 Comment=Downloads
 Exec=pcmanfm "$DOWN_DIR"
 Icon=folder-downloads
@@ -98,9 +101,10 @@ cat <<'EOF' > "$DESKTOP_DIR/Lixeira.desktop"
 Version=1.0
 Type=Application
 Name=Lixeira
+GenericName=Lixeira
 Comment=Lixeira
 Exec=pcmanfm trash:///
-Icon=user-trash
+Icon=user-trash-full
 Terminal=false
 Categories=System;FileManager;
 EOF
@@ -153,7 +157,7 @@ x=24
 y=372
 EOF
 
-# 4. Garante 2 áreas de trabalho no Openbox rc.xml (sem regra global que mova painéis)
+# 4. Openbox rc.xml com 2 áreas de trabalho
 RC_XML="$HOME/.config/openbox/rc.xml"
 if [ ! -f "$RC_XML" ] && [ -f /etc/xdg/openbox/rc.xml ]; then
   cp /etc/xdg/openbox/rc.xml "$RC_XML"
@@ -208,7 +212,7 @@ tree.write(path, encoding="utf-8", xml_declaration=True)
 PY
 fi
 
-# 5. Preferência de tema escuro no GTK 3
+# 5. Tema escuro GTK 3
 cat <<'EOF' > "$HOME/.config/gtk-3.0/settings.ini"
 [Settings]
 gtk-application-prefer-dark-theme=1
@@ -255,7 +259,7 @@ for d in ["/usr/share/applications", os.path.expanduser("~/.local/share/applicat
             apps[name] = exec_cmd
 
 root = tk.Tk()
-root.title("Aplicativos instalados")
+root.title("Aplicativos")
 root.configure(bg="#0c222b")
 w, h = 420, 460
 sw = root.winfo_screenwidth()
@@ -290,54 +294,8 @@ PY
 EOF
 chmod +x "$HOME/.config/tint2/app-launcher-center.sh"
 
-# 7. Script de clique na barra superior
-cat <<'EOF' > "$HOME/.config/tint2/top-click.sh"
-#!/bin/sh
-X=""
-if command -v xdotool >/dev/null 2>&1; then
-  eval "$(xdotool getmouselocation --shell 2>/dev/null || true)"
-fi
-if [ -z "$X" ]; then
-  X=$(python3 - <<'PY' 2>/dev/null || echo 0
-try:
-    import tkinter as tk
-    r = tk.Tk()
-    r.withdraw()
-    print(r.winfo_pointerx())
-    r.destroy()
-except Exception:
-    print(0)
-PY
-)
-fi
-if [ -z "$X" ]; then
-  X=0
-fi
-
-if [ "$X" -lt 89 ]; then
-  exec "$HOME/.config/tint2/app-launcher-center.sh"
-elif [ "$X" -lt 153 ]; then
-  exec xfce4-terminal
-elif [ "$X" -lt 283 ]; then
-  if command -v firefox >/dev/null 2>&1; then
-    exec firefox
-  fi
-  for b in firefox-esr chromium google-chrome x-www-browser; do
-    if command -v "$b" >/dev/null 2>&1; then
-      exec "$b"
-    fi
-  done
-  exec xfce4-terminal
-elif [ "$X" -lt 339 ]; then
-  exec pcmanfm
-elif [ "$X" -lt 450 ]; then
-  exec mousepad
-fi
-EOF
-chmod +x "$HOME/.config/tint2/top-click.sh"
-
-# 8. Script da barra superior com CPU em tempo real
-cat <<'EOF' > "$HOME/.config/tint2/top-bar.sh"
+# 7. Métricas à direita da barra superior
+cat <<'EOF' > "$HOME/.config/tint2/top-metrics.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
 
@@ -378,32 +336,156 @@ fi
 
 if [ -n "$IP" ]; then
   NET="Online <span foreground=\"#2ecc71\">●</span>"
-  PLAIN_RIGHT="CPU: ${CPU}%   |   RAM: ${RAM_USED} GiB / ${RAM_TOT} GiB (${RAM_PCT})   |   Online ●   |   IP: ${IP}  "
 else
   NET="Offline <span foreground=\"#e74c3c\">○</span>"
   IP="sem IP"
-  PLAIN_RIGHT="CPU: ${CPU}%   |   RAM: ${RAM_USED} GiB / ${RAM_TOT} GiB (${RAM_PCT})   |   Offline ○   |   IP: ${IP}  "
 fi
 
-LEFT="  Aplicativos   |   Terminal   |   Navegador de Web   |   Arquivo   |   Editor de texto"
-RIGHT="CPU: ${CPU}%   |   RAM: ${RAM_USED} GiB / ${RAM_TOT} GiB (${RAM_PCT})   |   ${NET}   |   IP: ${IP}  "
-
-PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
-if [ -z "$PX_W" ]; then
-  PX_W=1366
-fi
-APPROX_COLS=$(awk -v w="$PX_W" 'BEGIN {printf "%d", w / 5.9}')
-SPACES=$((APPROX_COLS - ${#LEFT} - ${#PLAIN_RIGHT}))
-if [ "$SPACES" -lt 4 ]; then
-  SPACES=4
-fi
-
-PAD=$(printf "%*s" "$SPACES" "")
-printf "%s%s%s" "$LEFT" "$PAD" "$RIGHT"
+printf "CPU: %s%%   |   RAM: %s GiB / %s GiB (%s)   |   %s   |   IP: %s  " \
+  "$CPU" "$RAM_USED" "$RAM_TOT" "$RAM_PCT" "$NET" "$IP"
 EOF
-chmod +x "$HOME/.config/tint2/top-bar.sh"
+chmod +x "$HOME/.config/tint2/top-metrics.sh"
 
-# 9. Áreas de trabalho 1 e 2 com relevo discreto
+# 8. Painel superior com cada item do menu tendo seu próprio comando de clique
+cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
+rounded = 0
+border_width = 1
+background_color = #0c222b 92
+border_color = #1e3e4b 80
+
+panel_items = EEEEEEEE
+panel_size = 100% 30
+panel_position = top center horizontal
+panel_layer = bottom
+panel_background_id = 1
+font_shadow = 0
+
+# 1: Aplicativos
+execp = new
+execp_name = menu_apps
+execp_command = printf "  Aplicativos"
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_lclick_command = $HOME/.config/tint2/app-launcher-center.sh
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 4 0
+execp_background_id = 0
+execp_centered = 0
+
+# 2: Separador
+execp = new
+execp_name = sep1
+execp_command = printf "   |   "
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_font = Sans 9
+execp_font_color = #587b89 100
+execp_padding = 0 0
+execp_background_id = 0
+execp_centered = 0
+
+# 3: Terminal
+execp = new
+execp_name = menu_term
+execp_command = printf "Terminal"
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_lclick_command = xfce4-terminal
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 2 0
+execp_background_id = 0
+execp_centered = 0
+
+# 4: Separador
+execp = new
+execp_name = sep2
+execp_command = printf "   |   "
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_font = Sans 9
+execp_font_color = #587b89 100
+execp_padding = 0 0
+execp_background_id = 0
+execp_centered = 0
+
+# 5: Navegador de Web (Firefox)
+execp = new
+execp_name = menu_web
+execp_command = printf "Navegador de Web"
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_lclick_command = sh -c 'if command -v firefox >/dev/null 2>&1; then exec firefox; elif command -v firefox-esr >/dev/null 2>&1; then exec firefox-esr; else exec xfce4-terminal; fi'
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 2 0
+execp_background_id = 0
+execp_centered = 0
+
+# 6: Separador
+execp = new
+execp_name = sep3
+execp_command = printf "   |   "
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_font = Sans 9
+execp_font_color = #587b89 100
+execp_padding = 0 0
+execp_background_id = 0
+execp_centered = 0
+
+# 7: Arquivo (pcmanfm) e Editor de texto (mousepad) + métricas à direita
+execp = new
+execp_name = menu_file_edit
+execp_command = printf "Arquivo   |   Editor de texto"
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_lclick_command = pcmanfm
+execp_rclick_command = mousepad
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 2 0
+execp_background_id = 0
+execp_centered = 0
+
+execp = new
+execp_name = top_metrics
+execp_command = $HOME/.config/tint2/top-metrics.sh
+execp_interval = 1
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 1
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 4 0
+execp_background_id = 0
+execp_centered = 0
+EOF
+
+# 9. Scripts da barra inferior: áreas 1 e 2, rede (abre configuração de rede) e volume (abre volume)
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -426,8 +508,18 @@ printf "%s   %s" "$D1" "$D2"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-workspaces.sh"
 
-# 10. Rede e volume ao lado do horário
-cat <<'EOF' > "$HOME/.config/tint2/bottom-right-status.sh"
+cat <<'EOF' > "$HOME/.config/tint2/bottom-net.sh"
+#!/bin/sh
+IFACE=$(ip -4 route show default 2>/dev/null | awk '/dev/ {print $5; exit}')
+if [ -n "$IFACE" ]; then
+  printf "Rede: %s   |" "$IFACE"
+else
+  printf "Rede: off   |"
+fi
+EOF
+chmod +x "$HOME/.config/tint2/bottom-net.sh"
+
+cat <<'EOF' > "$HOME/.config/tint2/bottom-vol.sh"
 #!/bin/sh
 VOL="Vol: --"
 if command -v pactl >/dev/null 2>&1; then
@@ -444,81 +536,10 @@ elif command -v amixer >/dev/null 2>&1; then
     VOL="Vol: ${V}"
   fi
 fi
-
-IFACE=$(ip -4 route show default 2>/dev/null | awk '/dev/ {print $5; exit}')
-if [ -n "$IFACE" ]; then
-  NET="Rede: ${IFACE}"
-else
-  NET="Rede: off"
-fi
-
-printf "%s   |   %s     " "$NET" "$VOL"
+printf "   %s     " "$VOL"
 EOF
-chmod +x "$HOME/.config/tint2/bottom-right-status.sh"
+chmod +x "$HOME/.config/tint2/bottom-vol.sh"
 
-# 11. Clique na rede/volume
-cat <<'EOF' > "$HOME/.config/tint2/bottom-right-click.sh"
-#!/bin/sh
-X=""
-W=""
-if command -v xdotool >/dev/null 2>&1; then
-  eval "$(xdotool getmouselocation --shell 2>/dev/null || true)"
-fi
-W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
-[ -z "$W" ] && W=1366
-[ -z "$X" ] && X=$((W - 90))
-
-if [ "$X" -lt $((W - 115)) ]; then
-  if command -v nm-connection-editor >/dev/null 2>&1; then
-    exec nm-connection-editor
-  elif command -v xfce4-terminal >/dev/null 2>&1; then
-    if command -v nmtui >/dev/null 2>&1; then
-      exec xfce4-terminal -e nmtui
-    else
-      exec xfce4-terminal -e "sh -c 'ip -br addr; echo ---; ip route; read -r _'"
-    fi
-  fi
-else
-  if command -v pavucontrol >/dev/null 2>&1; then
-    exec pavucontrol
-  elif command -v xfce4-terminal >/dev/null 2>&1; then
-    exec xfce4-terminal -e alsamixer
-  fi
-fi
-EOF
-chmod +x "$HOME/.config/tint2/bottom-right-click.sh"
-
-# 12. Painel superior (tint2)
-cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
-rounded = 0
-border_width = 1
-background_color = #0c222b 92
-border_color = #1e3e4b 80
-
-panel_items = E
-panel_size = 100% 30
-panel_position = top center horizontal
-panel_layer = bottom
-panel_background_id = 1
-font_shadow = 0
-
-execp = new
-execp_name = top_bar
-execp_command = $HOME/.config/tint2/top-bar.sh
-execp_interval = 1
-execp_has_icon = 0
-execp_cache_icon = 0
-execp_continuous = 0
-execp_markup = 1
-execp_lclick_command = $HOME/.config/tint2/top-click.sh
-execp_font = Sans 9
-execp_font_color = #dce7ec 100
-execp_padding = 4 0
-execp_background_id = 0
-execp_centered = 0
-EOF
-
-# 13. Painel inferior (tint2)
 cat <<EOF > "$HOME/.config/tint2/tint2-bottom.tint2rc"
 rounded = 0
 border_width = 1
@@ -530,7 +551,7 @@ border_width = 1
 background_color = #143947 98
 border_color = #529db8 95
 
-panel_items = ETEC
+panel_items = ETEEC
 panel_size = 100% 28
 panel_position = bottom center horizontal
 panel_layer = bottom
@@ -567,17 +588,32 @@ task_font = Sans 8
 task_font_color = #cfdbe0 100
 
 execp = new
-execp_name = bottom_right_status
-execp_command = $HOME/.config/tint2/bottom-right-status.sh
+execp_name = bottom_net
+execp_command = $HOME/.config/tint2/bottom-net.sh
 execp_interval = 3
 execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
-execp_markup = 1
-execp_lclick_command = $HOME/.config/tint2/bottom-right-click.sh
+execp_markup = 0
+execp_lclick_command = sh -c 'if command -v nm-connection-editor >/dev/null 2>&1; then exec nm-connection-editor; elif command -v nmtui >/dev/null 2>&1 && command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e nmtui; elif command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e "sh -c '\''ip -br addr; echo ---; ip route; read -r _'\''"; fi'
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
-execp_padding = 6 2
+execp_padding = 4 2
+execp_background_id = 0
+execp_centered = 0
+
+execp = new
+execp_name = bottom_vol
+execp_command = $HOME/.config/tint2/bottom-vol.sh
+execp_interval = 3
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_lclick_command = sh -c 'if command -v pavucontrol >/dev/null 2>&1; then exec pavucontrol; elif command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e alsamixer; fi'
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 4 2
 execp_background_id = 0
 execp_centered = 0
 
@@ -588,7 +624,7 @@ clock_padding = 12 2
 clock_background_id = 0
 EOF
 
-# 14. Conky lateral direito
+# 10. Conky lateral direito
 cat <<'EOF' > "$HOME/.config/conky/conky.conf"
 conky.config = {
     own_window = true,
@@ -633,7 +669,7 @@ ${hr 1}
 ]];
 EOF
 
-# 15. Autostart do Openbox
+# 11. Autostart do Openbox
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
@@ -665,4 +701,4 @@ killall -q conky 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração restaurada sem sobreposição de painéis."
+echo "Configuração atualizada: menus superiores separados, rede/volume separados e atalhos da área de trabalho corrigidos."
