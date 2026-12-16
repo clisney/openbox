@@ -14,7 +14,6 @@ DOCS_DIR="$HOME/Documentos"
 DOWN_DIR="$HOME/Downloads"
 WALLPAPER="$HOME/.local/share/backgrounds/openbox-petrol.png"
 
-# Detecta pasta real da área de trabalho sem instalar xdg-user-dirs
 DESKTOP_DIR="$HOME/Desktop"
 if [ -d "$HOME/Área de trabalho" ]; then
   DESKTOP_DIR="$HOME/Área de trabalho"
@@ -78,7 +77,7 @@ cat <<'EOF' > "$HOME/.local/share/applications/ob-arquivo.desktop"
 [Desktop Entry]
 Type=Application
 Name=Arquivo
-Exec=thunar
+Exec=sh -c 'if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm; else exec thunar; fi'
 Icon=system-file-manager
 Terminal=false
 EOF
@@ -94,7 +93,7 @@ EOF
 
 chmod +x "$HOME/.local/share/applications/ob-"*.desktop
 
-# 3. Cria os 4 atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
+# 3. Cria os 4 atalhos na área de trabalho abrindo direto com pcmanfm (fallback thunar)
 rm -f "$DESKTOP_DIR"/01-*.desktop "$DESKTOP_DIR"/02-*.desktop "$DESKTOP_DIR"/03-*.desktop "$DESKTOP_DIR"/04-*.desktop \
       "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop"
 
@@ -104,7 +103,7 @@ Version=1.0
 Type=Application
 Name=Home
 Comment=Pasta pessoal
-Exec=thunar "$HOME"
+Exec=sh -c 'if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm "$HOME"; else exec thunar "$HOME"; fi'
 Icon=folder-home
 Terminal=false
 Categories=System;FileManager;
@@ -116,7 +115,7 @@ Version=1.0
 Type=Application
 Name=Documentos
 Comment=Documentos
-Exec=thunar "$DOCS_DIR"
+Exec=sh -c 'if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm "$DOCS_DIR"; else exec thunar "$DOCS_DIR"; fi'
 Icon=folder-documents
 Terminal=false
 Categories=System;FileManager;
@@ -128,7 +127,7 @@ Version=1.0
 Type=Application
 Name=Downloads
 Comment=Downloads
-Exec=thunar "$DOWN_DIR"
+Exec=sh -c 'if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm "$DOWN_DIR"; else exec thunar "$DOWN_DIR"; fi'
 Icon=folder-downloads
 Terminal=false
 Categories=System;FileManager;
@@ -140,7 +139,7 @@ Version=1.0
 Type=Application
 Name=Lixeira
 Comment=Lixeira
-Exec=thunar trash:///
+Exec=sh -c 'if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm trash:///; else exec thunar trash:///; fi'
 Icon=user-trash
 Terminal=false
 Categories=System;FileManager;
@@ -154,7 +153,7 @@ if command -v gio >/dev/null 2>&1; then
   done
 fi
 
-# 4. Configura pcmanfm para executar .desktop direto sem perguntar ("Executar arquivo")
+# 4. Configuração do pcmanfm para desktop e execução direta
 cat <<'EOF' > "$HOME/.config/pcmanfm/default/pcmanfm.conf"
 [config]
 bm_open_method=0
@@ -265,7 +264,11 @@ elif [ "$X" -lt 275 ]; then
   done
   xfce4-terminal
 elif [ "$X" -lt 335 ]; then
-  thunar
+  if command -v pcmanfm >/dev/null 2>&1; then
+    exec pcmanfm
+  else
+    exec thunar
+  fi
 else
   mousepad
 fi
@@ -331,7 +334,7 @@ printf "%s%s%s" "$LEFT" "$PAD" "$RIGHT"
 EOF
 chmod +x "$HOME/.config/tint2/top-bar.sh"
 
-# 9. Painel superior (tint2) — execp_continuous = 0 para não exibir mensagens internas
+# 9. Painel superior (tint2)
 cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
 rounded = 0
 border_width = 1
@@ -361,7 +364,7 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 10. Painel inferior (tint2) — áreas de trabalho em relevo (S), tarefas compactas (T), bandeja (I) e relógio (C)
+# 10. Painel inferior (tint2) com áreas de trabalho em relevo (S), tarefas (T), bandeja (I) e relógio (C)
 cat <<'EOF' > "$HOME/.config/tint2/tint2-bottom.tint2rc"
 rounded = 0
 border_width = 1
@@ -464,7 +467,7 @@ ${hr 1}
 ]];
 EOF
 
-# 12. Autostart do Openbox (inclui applets de volume/rede se instalados)
+# 12. Autostart do Openbox
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
@@ -494,7 +497,7 @@ killall -q tint2 2>/dev/null || true
 killall -q conky 2>/dev/null || true
 (sleep 1.1 && conky -c "$HOME/.config/conky/conky.conf") &
 
-# Applets opcionais na bandeja (volume e rede), se estiverem instalados no sistema
+# Applets de bandeja (volume e rede), se instalados no sistema
 if command -v pasystray >/dev/null 2>&1; then
     killall -q pasystray 2>/dev/null || true
     (sleep 1.4 && pasystray &)
@@ -510,4 +513,4 @@ fi
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada com execução direta dos atalhos e ajustes na barra inferior."
+echo "Configuração atualizada com pcmanfm nos atalhos e bandeja preparada para volume/rede."
