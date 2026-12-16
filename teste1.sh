@@ -25,7 +25,7 @@ fi
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
 MISSING_PKGS=""
-for pkg in wmctrl rofi python3-tk; do
+for pkg in wmctrl rofi python3-tk xdotool; do
   if ! dpkg -s "$pkg" >/dev/null 2>&1; then
     MISSING_PKGS="$MISSING_PKGS $pkg"
   fi
@@ -222,7 +222,7 @@ gtk-application-prefer-dark-theme=1
 gtk-font-name=Sans 9
 EOF
 
-# 6. Rótulo dinâmico com efeito verde escuro (#0f4c2c) apenas quando o ponteiro está sobre o item
+# 6. Rótulo dinâmico com efeito verde escuro (#0f4c2c) ao passar o mouse
 cat <<'EOF' > "$HOME/.config/tint2/top-label.sh"
 #!/bin/sh
 KEY="$1"
@@ -274,22 +274,22 @@ done
 EOF
 chmod +x "$HOME/.config/tint2/open-default-browser.sh"
 
-# 8. Espaçador ajustado para encostar CPU/RAM/Online/IP bem mais no canto direito
+# 8. Espaçador calibrado para não cortar o IP e manter margem igual à da hora
 cat <<'EOF' > "$HOME/.config/tint2/top-spacer.sh"
 #!/bin/sh
 PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
 if [ -z "$PX_W" ]; then
   PX_W=1366
 fi
-SPACES=$(( (PX_W - 680) / 5 ))
-if [ "$SPACES" -lt 8 ]; then
-  SPACES=8
+SPACES=$(( (PX_W - 840) / 6 ))
+if [ "$SPACES" -lt 4 ]; then
+  SPACES=4
 fi
 printf "%*s" "$SPACES" ""
 EOF
 chmod +x "$HOME/.config/tint2/top-spacer.sh"
 
-# 9. Métricas compactas à direita da barra superior
+# 9. Métricas com margem direita alinhada à hora
 cat <<'EOF' > "$HOME/.config/tint2/top-metrics.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
@@ -336,7 +336,7 @@ else
   IP="sem IP"
 fi
 
-printf "CPU: %s%% | RAM: %s GiB / %s GiB (%s) | %s | IP: %s" \
+printf "CPU: %s%% | RAM: %s GiB / %s GiB (%s) | %s | IP: %s   " \
   "$CPU" "$RAM_USED" "$RAM_TOT" "$RAM_PCT" "$NET" "$IP"
 EOF
 chmod +x "$HOME/.config/tint2/top-metrics.sh"
@@ -359,7 +359,7 @@ font_shadow = 0
 execp = new
 execp_name = menu_apps
 execp_command = $HOME/.config/tint2/top-label.sh apps "Aplicativos"
-execp_interval = 0.1
+execp_interval = 0.08
 execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
@@ -390,7 +390,7 @@ execp_centered = 0
 execp = new
 execp_name = menu_term
 execp_command = $HOME/.config/tint2/top-label.sh term "Terminal"
-execp_interval = 0.1
+execp_interval = 0.08
 execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
@@ -421,7 +421,7 @@ execp_centered = 0
 execp = new
 execp_name = menu_web
 execp_command = $HOME/.config/tint2/top-label.sh web "Navegador de Web"
-execp_interval = 0.1
+execp_interval = 0.08
 execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
@@ -452,7 +452,7 @@ execp_centered = 0
 execp = new
 execp_name = menu_file
 execp_command = $HOME/.config/tint2/top-label.sh file "Arquivo"
-execp_interval = 0.1
+execp_interval = 0.08
 execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
@@ -483,7 +483,7 @@ execp_centered = 0
 execp = new
 execp_name = menu_editor
 execp_command = $HOME/.config/tint2/top-label.sh editor "Editor de texto"
-execp_interval = 0.1
+execp_interval = 0.08
 execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
@@ -521,7 +521,7 @@ execp_continuous = 0
 execp_markup = 1
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
-execp_padding = 1 0
+execp_padding = 2 0
 execp_background_id = 0
 execp_centered = 0
 EOF
@@ -671,7 +671,7 @@ clock_padding = 12 2
 clock_background_id = 0
 EOF
 
-# 12. Observador de hover com leitura limpa via xdotool/tkinter e limpeza automática ao sair da barra
+# 12. Observador de hover com leitura via xdotool (fallback tkinter) e limpeza automática
 cat <<'EOF' > "$HOME/.config/tint2/top-hover-cursor.py"
 #!/usr/bin/env python3
 import os
@@ -691,12 +691,6 @@ USER_NAME = os.environ.get("USER") or "user"
 STATE_FILE = f"/tmp/tint2-hover-{USER_NAME}.state"
 
 def get_pointer():
-    if has_tk:
-        try:
-            root.update_idletasks()
-            return root.winfo_pointerx(), root.winfo_pointery()
-        except Exception:
-            pass
     try:
         out = subprocess.check_output(["xdotool", "getmouselocation"], stderr=subprocess.DEVNULL, text=True)
         x = y = None
@@ -709,6 +703,12 @@ def get_pointer():
             return x, y
     except Exception:
         pass
+    if has_tk:
+        try:
+            root.update()
+            return root.winfo_pointerx(), root.winfo_pointery()
+        except Exception:
+            pass
     return None
 
 def detect_item(x, y):
@@ -835,4 +835,4 @@ pkill -f top-hover-cursor.py 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: hover responsivo e métricas alinhadas mais no canto superior direito."
+echo "Configuração atualizada: IP sem corte na direita e hover verde responsivo."
