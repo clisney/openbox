@@ -30,6 +30,7 @@ if ! dpkg -s wmctrl >/dev/null 2>&1; then
   sudo apt-get install -y -qq wmctrl || true
 fi
 
+# 1. Gera papel de parede azul-petróleo escuro
 if python3 -c "import PIL" 2>/dev/null; then
   python3 - <<'PY'
 from PIL import Image, ImageDraw
@@ -52,53 +53,7 @@ elif command -v convert >/dev/null 2>&1; then
   convert -size 1920x1080 gradient:"#082631-#0f3c4b" "$WALLPAPER"
 fi
 
-cat <<'EOF' > "$HOME/.local/share/applications/ob-aplicativos.desktop"
-[Desktop Entry]
-Type=Application
-Name=Aplicativos
-Exec=sh -c 'xfce4-appfinder 2>/dev/null || xfce4-terminal -e "sh -c '\''compgen -c | sort -u | less'\''"'
-Icon=applications-other
-Terminal=false
-EOF
-
-cat <<'EOF' > "$HOME/.local/share/applications/ob-terminal.desktop"
-[Desktop Entry]
-Type=Application
-Name=Terminal
-Exec=xfce4-terminal
-Icon=utilities-terminal
-Terminal=false
-EOF
-
-cat <<'EOF' > "$HOME/.local/share/applications/ob-navegador.desktop"
-[Desktop Entry]
-Type=Application
-Name=Navegador de Web
-Exec=sh -c 'for b in chromium google-chrome firefox epiphany x-www-browser sensible-browser; do if command -v "$b" >/dev/null 2>&1; then exec "$b"; fi; done; xfce4-terminal'
-Icon=web-browser
-Terminal=false
-EOF
-
-cat <<'EOF' > "$HOME/.local/share/applications/ob-arquivo.desktop"
-[Desktop Entry]
-Type=Application
-Name=Arquivo
-Exec=sh -c 'if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm; else exec thunar; fi'
-Icon=system-file-manager
-Terminal=false
-EOF
-
-cat <<'EOF' > "$HOME/.local/share/applications/ob-editor.desktop"
-[Desktop Entry]
-Type=Application
-Name=Editor de texto
-Exec=mousepad
-Icon=accessories-text-editor
-Terminal=false
-EOF
-
-chmod +x "$HOME/.local/share/applications/ob-"*.desktop
-
+# 2. Cria os 4 atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
 rm -f "$DESKTOP_DIR"/01-*.desktop "$DESKTOP_DIR"/02-*.desktop "$DESKTOP_DIR"/03-*.desktop "$DESKTOP_DIR"/04-*.desktop \
       "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop"
 
@@ -108,7 +63,7 @@ Version=1.0
 Type=Application
 Name=Home
 Comment=Pasta pessoal
-Exec=sh -c 'if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm "$HOME"; else exec thunar "$HOME"; fi'
+Exec=pcmanfm "$HOME"
 Icon=folder-home
 Terminal=false
 Categories=System;FileManager;
@@ -120,7 +75,7 @@ Version=1.0
 Type=Application
 Name=Documentos
 Comment=Documentos
-Exec=sh -c 'if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm "$DOCS_DIR"; else exec thunar "$DOCS_DIR"; fi'
+Exec=pcmanfm "$DOCS_DIR"
 Icon=folder-documents
 Terminal=false
 Categories=System;FileManager;
@@ -132,7 +87,7 @@ Version=1.0
 Type=Application
 Name=Downloads
 Comment=Downloads
-Exec=sh -c 'if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm "$DOWN_DIR"; else exec thunar "$DOWN_DIR"; fi'
+Exec=pcmanfm "$DOWN_DIR"
 Icon=folder-downloads
 Terminal=false
 Categories=System;FileManager;
@@ -144,7 +99,7 @@ Version=1.0
 Type=Application
 Name=Lixeira
 Comment=Lixeira
-Exec=sh -c 'if command -v pcmanfm >/dev/null 2>&1; then exec pcmanfm trash:///; else exec thunar trash:///; fi'
+Exec=pcmanfm trash:///
 Icon=user-trash
 Terminal=false
 Categories=System;FileManager;
@@ -158,6 +113,7 @@ if command -v gio >/dev/null 2>&1; then
   done
 fi
 
+# 3. Configuração do pcmanfm para executar sem perguntar
 cat <<'EOF' > "$HOME/.config/pcmanfm/default/pcmanfm.conf"
 [config]
 bm_open_method=0
@@ -197,6 +153,7 @@ x=24
 y=372
 EOF
 
+# 4. Garante 2 áreas de trabalho e centralização padrão de novas janelas no Openbox rc.xml
 RC_XML="$HOME/.config/openbox/rc.xml"
 if [ ! -f "$RC_XML" ] && [ -f /etc/xdg/openbox/rc.xml ]; then
   cp /etc/xdg/openbox/rc.xml "$RC_XML"
@@ -241,16 +198,111 @@ for tag, val in [
         el = ET.SubElement(theme, f"{ob_ns}{tag}")
     el.text = val
 
+apps = root.find("ob:applications", ns)
+if apps is None:
+    apps = ET.SubElement(root, f"{ob_ns}applications")
+
+has_center_rule = False
+for app in apps.findall("ob:application", ns):
+    if app.attrib.get("class") == "*":
+        has_center_rule = True
+        break
+
+if not has_center_rule:
+    app_el = ET.SubElement(apps, f"{ob_ns}application", {"class": "*"})
+    pos_el = ET.SubElement(app_el, f"{ob_ns}position", {"force": "no"})
+    x_el = ET.SubElement(pos_el, f"{ob_ns}x")
+    x_el.text = "center"
+    y_el = ET.SubElement(pos_el, f"{ob_ns}y")
+    y_el.text = "center"
+
 tree.write(path, encoding="utf-8", xml_declaration=True)
 PY
 fi
 
+# 5. Preferência de tema escuro no GTK 3
 cat <<'EOF' > "$HOME/.config/gtk-3.0/settings.ini"
 [Settings]
 gtk-application-prefer-dark-theme=1
 gtk-font-name=Sans 9
 EOF
 
+# 6. Seletor centralizado de aplicativos instalados para o item "Aplicativos"
+cat <<'EOF' > "$HOME/.config/tint2/app-launcher-center.sh"
+#!/bin/sh
+if command -v xfce4-appfinder >/dev/null 2>&1; then
+  exec xfce4-appfinder
+fi
+
+python3 - <<'PY' 2>/dev/null || exec xfce4-terminal
+import glob, os, subprocess, tkinter as tk
+
+apps = {}
+for d in ["/usr/share/applications", os.path.expanduser("~/.local/share/applications")]:
+    for path in glob.glob(os.path.join(d, "*.desktop")):
+        name = None
+        exec_cmd = None
+        no_display = False
+        try:
+            with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                in_main = False
+                for line in f:
+                    line = line.strip()
+                    if line.startswith("[") and line.endswith("]"):
+                        in_main = (line == "[Desktop Entry]")
+                        continue
+                    if not in_main or "=" not in line:
+                        continue
+                    k, v = line.split("=", 1)
+                    if k == "NoDisplay" and v.strip().lower() == "true":
+                        no_display = True
+                    elif k == "Name" and name is None:
+                        name = v.strip()
+                    elif k == "Exec" and exec_cmd is None:
+                        cleaned = " ".join(tok for tok in v.strip().split() if not tok.startswith("%"))
+                        exec_cmd = cleaned
+        except Exception:
+            continue
+        if not no_display and name and exec_cmd:
+            apps[name] = exec_cmd
+
+root = tk.Tk()
+root.title("Aplicativos instalados")
+root.configure(bg="#0c222b")
+w, h = 420, 460
+sw = root.winfo_screenwidth()
+sh = root.winfo_screenheight()
+x = max(0, (sw - w) // 2)
+y = max(0, (sh - h) // 2)
+root.geometry(f"{w}x{h}+{x}+{y}")
+
+lbl = tk.Label(root, text="Aplicativos instalados", bg="#0c222b", fg="#ffffff", font=("Sans", 11, "bold"))
+lbl.pack(pady=(10, 6))
+
+lb = tk.Listbox(root, bg="#102b36", fg="#dce7ec", selectbackground="#235b70", selectforeground="#ffffff", font=("Sans", 10), borderwidth=1, relief="solid")
+lb.pack(fill="both", expand=True, padx=12, pady=(0, 10))
+
+for k in sorted(apps.keys(), key=str.lower):
+    lb.insert(tk.END, k)
+
+def launch_selected(event=None):
+    sel = lb.curselection()
+    if not sel:
+        return
+    cmd = apps.get(lb.get(sel[0]))
+    if cmd:
+        subprocess.Popen(["sh", "-c", cmd], start_new_session=True)
+        root.destroy()
+
+lb.bind("<Double-Button-1>", launch_selected)
+lb.bind("<Return>", launch_selected)
+root.bind("<Escape>", lambda e: root.destroy())
+root.mainloop()
+PY
+EOF
+chmod +x "$HOME/.config/tint2/app-launcher-center.sh"
+
+# 7. Script de clique na barra superior: mapeia exatamente cada item pelo X do ponteiro
 cat <<'EOF' > "$HOME/.config/tint2/top-click.sh"
 #!/bin/sh
 X=""
@@ -274,29 +326,35 @@ if [ -z "$X" ]; then
   X=0
 fi
 
-if [ "$X" -lt 105 ]; then
-  xfce4-appfinder 2>/dev/null || xfce4-terminal
-elif [ "$X" -lt 185 ]; then
-  xfce4-terminal
-elif [ "$X" -lt 335 ]; then
-  for b in chromium google-chrome firefox epiphany x-www-browser sensible-browser; do
+# Faixas horizontais na barra superior:
+# Aplicativos      -> 0..88
+# Terminal         -> 89..152
+# Navegador de Web -> 153..282
+# Arquivo          -> 283..338
+# Editor de texto  -> 339..450
+if [ "$X" -lt 89 ]; then
+  exec "$HOME/.config/tint2/app-launcher-center.sh"
+elif [ "$X" -lt 153 ]; then
+  exec xfce4-terminal
+elif [ "$X" -lt 283 ]; then
+  if command -v firefox >/dev/null 2>&1; then
+    exec firefox
+  fi
+  for b in firefox-esr chromium google-chrome x-www-browser; do
     if command -v "$b" >/dev/null 2>&1; then
       exec "$b"
     fi
   done
-  xfce4-terminal
-elif [ "$X" -lt 405 ]; then
-  if command -v pcmanfm >/dev/null 2>&1; then
-    exec pcmanfm
-  else
-    exec thunar
-  fi
-else
-  mousepad
+  exec xfce4-terminal
+elif [ "$X" -lt 339 ]; then
+  exec pcmanfm
+elif [ "$X" -lt 450 ]; then
+  exec mousepad
 fi
 EOF
 chmod +x "$HOME/.config/tint2/top-click.sh"
 
+# 8. Script da barra superior com CPU em tempo real
 cat <<'EOF' > "$HOME/.config/tint2/top-bar.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
@@ -363,7 +421,7 @@ printf "%s%s%s" "$LEFT" "$PAD" "$RIGHT"
 EOF
 chmod +x "$HOME/.config/tint2/top-bar.sh"
 
-# Áreas de trabalho 1 e 2 com espaçamento e relevo refinados
+# 9. Áreas de trabalho 1 e 2 com relevo discreto
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -386,7 +444,7 @@ printf "%s   %s" "$D1" "$D2"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-workspaces.sh"
 
-# Rede e volume ao lado do horário com espaçamento uniforme
+# 10. Rede e volume ao lado do horário
 cat <<'EOF' > "$HOME/.config/tint2/bottom-right-status.sh"
 #!/bin/sh
 VOL="Vol: --"
@@ -416,6 +474,40 @@ printf "%s   |   %s     " "$NET" "$VOL"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-right-status.sh"
 
+# 11. Clique na rede/volume: se clicar na região de Rede abre configuração de rede, senão abre volume
+cat <<'EOF' > "$HOME/.config/tint2/bottom-right-click.sh"
+#!/bin/sh
+X=""
+W=""
+if command -v xdotool >/dev/null 2>&1; then
+  eval "$(xdotool getmouselocation --shell 2>/dev/null || true)"
+fi
+W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
+[ -z "$W" ] && W=1366
+[ -z "$X" ] && X=$((W - 90))
+
+# Metade esquerda do bloco (mais longe do relógio) = Rede; metade direita = Volume
+if [ "$X" -lt $((W - 115)) ]; then
+  if command -v nm-connection-editor >/dev/null 2>&1; then
+    exec nm-connection-editor
+  elif command -v xfce4-terminal >/dev/null 2>&1; then
+    if command -v nmtui >/dev/null 2>&1; then
+      exec xfce4-terminal -e nmtui
+    else
+      exec xfce4-terminal -e "sh -c 'ip -br addr; echo ---; ip route; read -r _'"
+    fi
+  fi
+else
+  if command -v pavucontrol >/dev/null 2>&1; then
+    exec pavucontrol
+  elif command -v xfce4-terminal >/dev/null 2>&1; then
+    exec xfce4-terminal -e alsamixer
+  fi
+fi
+EOF
+chmod +x "$HOME/.config/tint2/bottom-right-click.sh"
+
+# 12. Painel superior (tint2)
 cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
 rounded = 0
 border_width = 1
@@ -445,6 +537,7 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
+# 13. Painel inferior (tint2)
 cat <<EOF > "$HOME/.config/tint2/tint2-bottom.tint2rc"
 rounded = 0
 border_width = 1
@@ -500,7 +593,7 @@ execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 1
-execp_lclick_command = sh -c 'if command -v pavucontrol >/dev/null 2>&1; then exec pavucontrol; elif command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e alsamixer; fi'
+execp_lclick_command = $HOME/.config/tint2/bottom-right-click.sh
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
 execp_padding = 6 2
@@ -514,6 +607,7 @@ clock_padding = 12 2
 clock_background_id = 0
 EOF
 
+# 14. Conky lateral direito
 cat <<'EOF' > "$HOME/.config/conky/conky.conf"
 conky.config = {
     own_window = true,
@@ -558,6 +652,7 @@ ${hr 1}
 ]];
 EOF
 
+# 15. Autostart do Openbox
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
@@ -591,4 +686,4 @@ killall -q conky 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração final aplicada com sucesso."
+echo "Configuração concluída: Aplicativos (centralizado), xfce4-terminal, firefox, pcmanfm, mousepad e configuração de rede."
