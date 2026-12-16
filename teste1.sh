@@ -1,0 +1,891 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mkdir -p "$HOME/.config/openbox" \
+         "$HOME/.config/tint2" \
+         "$HOME/.config/conky" \
+         "$HOME/.config/pcmanfm/default" \
+         "$HOME/.config/gtk-3.0" \
+         "$HOME/.local/share/applications" \
+         "$HOME/.local/share/backgrounds"
+
+DOCS_DIR="$HOME/Documentos"
+if [ -d "$HOME/Documents" ]; then
+  DOCS_DIR="$HOME/Documents"
+fi
+DOWN_DIR="$HOME/Downloads"
+WALLPAPER="$HOME/.local/share/backgrounds/openbox-petrol.png"
+
+DESKTOP_DIR="$HOME/Desktop"
+if [ -d "$HOME/Área de trabalho" ]; then
+  DESKTOP_DIR="$HOME/Área de trabalho"
+elif [ -d "$HOME/Área de Trabalho" ]; then
+  DESKTOP_DIR="$HOME/Área de Trabalho"
+fi
+mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
+
+MISSING_PKGS=""
+for pkg in wmctrl rofi; do
+  if ! dpkg -s "$pkg" >/dev/null 2>&1; then
+    MISSING_PKGS="$MISSING_PKGS $pkg"
+  fi
+done
+if [ -n "$MISSING_PKGS" ]; then
+  echo "A instalar pacotes:$MISSING_PKGS"
+  sudo apt-get update -qq
+  # shellcheck disable=SC2086
+  sudo apt-get install -y -qq $MISSING_PKGS || true
+fi
+
+# 1. Papel de parede azul-petróleo escuro
+if python3 -c "import PIL" 2>/dev/null; then
+  python3 - <<'PY'
+from PIL import Image, ImageDraw
+import os
+
+w, h = 1920, 1080
+img = Image.new("RGB", (w, h), (9, 41, 52))
+draw = ImageDraw.Draw(img)
+
+for y in range(h):
+    t = y / max(h - 1, 1)
+    r = int(8 + 7 * t)
+    g = int(38 + 22 * t)
+    b = int(49 + 26 * t)
+    draw.line([(0, y), (w, y)], fill=(r, g, b))
+
+img.save(os.path.expanduser("~/.local/share/backgrounds/openbox-petrol.png"))
+PY
+elif command -v convert >/dev/null 2>&1; then
+  convert -size 1920x1080 gradient:"#082631-#0f3c4b" "$WALLPAPER"
+fi
+
+# 2. Atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
+rm -f "$DESKTOP_DIR"/01-*.desktop "$DESKTOP_DIR"/02-*.desktop "$DESKTOP_DIR"/03-*.desktop "$DESKTOP_DIR"/04-*.desktop \
+      "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop"
+
+cat <<EOF > "$DESKTOP_DIR/Home.desktop"
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Home
+Comment=Pasta pessoal
+Exec=pcmanfm "$HOME"
+Icon=folder
+Terminal=false
+Categories=System;FileManager;
+EOF
+
+cat <<EOF > "$DESKTOP_DIR/Documentos.desktop"
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Documentos
+Comment=Documentos
+Exec=pcmanfm "$DOCS_DIR"
+Icon=folder-documents
+Terminal=false
+Categories=System;FileManager;
+EOF
+
+cat <<EOF > "$DESKTOP_DIR/Downloads.desktop"
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Downloads
+Comment=Downloads
+Exec=pcmanfm "$DOWN_DIR"
+Icon=folder-download
+Terminal=false
+Categories=System;FileManager;
+EOF
+
+cat <<'EOF' > "$DESKTOP_DIR/Lixeira.desktop"
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Lixeira
+Comment=Lixeira
+Exec=pcmanfm trash:///
+Icon=user-trash
+Terminal=false
+Categories=System;FileManager;
+EOF
+
+chmod +x "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"
+
+if command -v gio >/dev/null 2>&1; then
+  for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"; do
+    gio set "$f" metadata::trusted true 2>/dev/null || true
+  done
+fi
+
+# 3. Configuração do pcmanfm
+cat <<'EOF' > "$HOME/.config/pcmanfm/default/pcmanfm.conf"
+[config]
+bm_open_method=0
+quick_exec=1
+show_internal_volumes=1
+EOF
+
+cat <<EOF > "$HOME/.config/pcmanfm/default/desktop-items-0.conf"
+[*]
+wallpaper_mode=color
+wallpaper_common=1
+desktop_bg=#092934
+desktop_fg=#e6eff2
+desktop_shadow=#05171e
+desktop_font=Sans 9
+show_wm_menu=0
+sort=none;ascending;
+show_documents=0
+show_trash=0
+show_mounts=0
+quick_exec=1
+
+[Home.desktop]
+x=24
+y=48
+
+[Documentos.desktop]
+x=24
+y=156
+
+[Downloads.desktop]
+x=24
+y=264
+
+[Lixeira.desktop]
+x=24
+y=372
+EOF
+
+# 4. Openbox rc.xml com 2 áreas de trabalho
+RC_XML="$HOME/.config/openbox/rc.xml"
+if [ ! -f "$RC_XML" ] && [ -f /etc/xdg/openbox/rc.xml ]; then
+  cp /etc/xdg/openbox/rc.xml "$RC_XML"
+fi
+
+if [ -f "$RC_XML" ]; then
+  python3 - <<'PY'
+import os, xml.etree.ElementTree as ET
+
+path = os.path.expanduser("~/.config/openbox/rc.xml")
+ET.register_namespace("", "http://openbox.org/3.4/rc")
+tree = ET.parse(path)
+root = tree.getroot()
+ns = {"ob": "http://openbox.org/3.4/rc"}
+ob_ns = "{http://openbox.org/3.4/rc}"
+
+desktops = root.find("ob:desktops", ns)
+if desktops is None:
+    desktops = ET.SubElement(root, f"{ob_ns}desktops")
+num = desktops.find("ob:number", ns)
+if num is None:
+    num = ET.SubElement(desktops, f"{ob_ns}number")
+num.text = "2"
+
+names = desktops.find("ob:names", ns)
+if names is None:
+    names = ET.SubElement(desktops, f"{ob_ns}names")
+names.clear()
+for label in ["1", "2"]:
+    n_el = ET.SubElement(names, f"{ob_ns}name")
+    n_el.text = label
+
+theme = root.find("ob:theme", ns)
+if theme is None:
+    theme = ET.SubElement(root, f"{ob_ns}theme")
+for tag, val in [
+    ("titleLayout", "NLIMC"),
+    ("keepBorder", "yes"),
+]:
+    el = theme.find(f"ob:{tag}", ns)
+    if el is None:
+        el = ET.SubElement(theme, f"{ob_ns}{tag}")
+    el.text = val
+
+apps = root.find("ob:applications", ns)
+if apps is not None:
+    for app in list(apps.findall("ob:application", ns)):
+        if app.attrib.get("class") == "*":
+            apps.remove(app)
+
+tree.write(path, encoding="utf-8", xml_declaration=True)
+PY
+fi
+
+# 5. Tema escuro GTK 3
+cat <<'EOF' > "$HOME/.config/gtk-3.0/settings.ini"
+[Settings]
+gtk-application-prefer-dark-theme=1
+gtk-font-name=Sans 9
+EOF
+
+# 6. Rótulo dinâmico com efeito verde escuro (#0f4c2c) ao passar o rato
+cat <<'EOF' > "$HOME/.config/tint2/top-label.sh"
+#!/bin/sh
+KEY="$1"
+TEXT="$2"
+STATE_FILE="/tmp/tint2-hover-${USER:-user}.state"
+ACTIVE=""
+if [ -f "$STATE_FILE" ]; then
+  ACTIVE=$(cat "$STATE_FILE" 2>/dev/null | tr -d '[:space:]' || true)
+fi
+
+if [ "$ACTIVE" = "$KEY" ]; then
+  printf "<span background=\"#0f4c2c\" foreground=\"#e8f8ef\"><b> %s </b></span>" "$TEXT"
+else
+  printf " %s " "$TEXT"
+fi
+EOF
+chmod +x "$HOME/.config/tint2/top-label.sh"
+
+# 7. Helper para abrir o navegador predefinido do sistema
+cat <<'EOF' > "$HOME/.config/tint2/open-default-browser.sh"
+#!/bin/sh
+if command -v xdg-settings >/dev/null 2>&1; then
+  DEF_BROWSER=$(xdg-settings get default-web-browser 2>/dev/null || true)
+  if [ -n "$DEF_BROWSER" ]; then
+    for d in "$HOME/.local/share/applications/$DEF_BROWSER" "/usr/share/applications/$DEF_BROWSER" "/usr/local/share/applications/$DEF_BROWSER"; do
+      if [ -f "$d" ]; then
+        CMD=$(awk -F= '/^Exec=/ {sub(/^[[:space:]]+|[[:space:]]+$/, "", $2); gsub(/ %[a-zA-Z]/, "", $2); print $2; exit}' "$d")
+        if [ -n "$CMD" ]; then
+          eval "exec $CMD"
+        fi
+      fi
+    done
+  fi
+fi
+
+if command -v x-www-browser >/dev/null 2>&1; then
+  exec x-www-browser
+elif command -v sensible-browser >/dev/null 2>&1; then
+  exec sensible-browser
+elif command -v xdg-open >/dev/null 2>&1; then
+  exec xdg-open "https://www.debian.org"
+fi
+
+for b in firefox-esr firefox chromium google-chrome epiphany; do
+  if command -v "$b" >/dev/null 2>&1; then
+    exec "$b"
+  fi
+done
+EOF
+chmod +x "$HOME/.config/tint2/open-default-browser.sh"
+
+# 8. Espaçador calibrado para ficar a ~8px da borda direita
+cat <<'EOF' > "$HOME/.config/tint2/top-spacer.sh"
+#!/bin/sh
+PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
+if [ -z "$PX_W" ]; then
+  PX_W=1366
+fi
+SPACES=$(( (PX_W - 620) / 6 ))
+if [ "$SPACES" -lt 4 ]; then
+  SPACES=4
+fi
+printf "%*s" "$SPACES" ""
+EOF
+chmod +x "$HOME/.config/tint2/top-spacer.sh"
+
+# 9. Métricas posicionadas a ~8px do canto superior direito
+cat <<'EOF' > "$HOME/.config/tint2/top-metrics.sh"
+#!/bin/sh
+STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
+
+read -r _ u n s i io irq sirq steal _ < /proc/stat
+IDLE_ALL=$((i + io))
+NON_IDLE=$((u + n + s + irq + sirq + steal))
+TOTAL=$((IDLE_ALL + NON_IDLE))
+
+if [ -f "$STATE_FILE" ]; then
+  read -r PREV_TOTAL PREV_IDLE < "$STATE_FILE"
+  DIFF_TOTAL=$((TOTAL - PREV_TOTAL))
+  DIFF_IDLE=$((IDLE_ALL - PREV_IDLE))
+  if [ "$DIFF_TOTAL" -gt 0 ]; then
+    CPU=$(( (DIFF_TOTAL - DIFF_IDLE) * 100 / DIFF_TOTAL ))
+  else
+    CPU=0
+  fi
+else
+  CPU=0
+fi
+
+printf "%s %s\n" "$TOTAL" "$IDLE_ALL" > "$STATE_FILE"
+if [ "$CPU" -lt 0 ]; then
+  CPU=0
+fi
+if [ "$CPU" -gt 100 ]; then
+  CPU=100
+fi
+
+RAM_USED=$(awk '/^MemTotal:/ {t=$2} /^MemAvailable:/ {a=$2} END {if (t>0) printf "%.1f", (t-a)/1048576; else print "0.0"}' /proc/meminfo 2>/dev/null)
+RAM_TOT=$(awk '/^MemTotal:/ {if ($2>0) printf "%.1f", $2/1048576; else print "0.0"}' /proc/meminfo 2>/dev/null)
+RAM_PCT=$(awk '/^MemTotal:/ {t=$2} /^MemAvailable:/ {a=$2} END {if (t>0) printf "%d%%", ((t-a)*100)/t; else print "0%"}' /proc/meminfo 2>/dev/null)
+
+IP=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '/src/ {print $7; exit}')
+if [ -z "$IP" ]; then
+  IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+fi
+
+if [ -n "$IP" ]; then
+  NET="Online <span foreground=\"#2ecc71\">●</span>"
+else
+  NET="Offline <span foreground=\"#e74c3c\">○</span>"
+  IP="sem IP"
+fi
+
+printf "CPU: %s%% | RAM: %s GiB / %s GiB (%s) | %s | IP: %s " \
+  "$CPU" "$RAM_USED" "$RAM_TOT" "$RAM_PCT" "$NET" "$IP"
+EOF
+chmod +x "$HOME/.config/tint2/top-metrics.sh"
+
+# 10. Painel superior
+cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
+rounded = 0
+border_width = 1
+background_color = #0c222b 92
+border_color = #1e3e4b 80
+
+panel_items = EEEEEEEEEEE
+panel_size = 100% 30
+panel_position = top center horizontal
+panel_layer = bottom
+panel_background_id = 1
+font_shadow = 0
+
+# 1: Aplicativos
+execp = new
+execp_name = menu_apps
+execp_command = $HOME/.config/tint2/top-label.sh apps "Aplicativos"
+execp_interval = 0.06
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 1
+execp_lclick_command = sh -c 'if command -v rofi >/dev/null 2>&1; then exec rofi -show drun -modi drun,run; elif command -v wofi >/dev/null 2>&1; then exec wofi --show drun; elif command -v xfce4-appfinder >/dev/null 2>&1; then exec xfce4-appfinder; fi'
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 2 0
+execp_background_id = 0
+execp_centered = 0
+
+# 2: Separador 1
+execp = new
+execp_name = sep1
+execp_command = printf "  |  "
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_font = Sans 9
+execp_font_color = #587b89 100
+execp_padding = 0 0
+execp_background_id = 0
+execp_centered = 0
+
+# 3: Terminal
+execp = new
+execp_name = menu_term
+execp_command = $HOME/.config/tint2/top-label.sh term "Terminal"
+execp_interval = 0.06
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 1
+execp_lclick_command = xfce4-terminal
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 2 0
+execp_background_id = 0
+execp_centered = 0
+
+# 4: Separador 2
+execp = new
+execp_name = sep2
+execp_command = printf "  |  "
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_font = Sans 9
+execp_font_color = #587b89 100
+execp_padding = 0 0
+execp_background_id = 0
+execp_centered = 0
+
+# 5: Navegador de Web
+execp = new
+execp_name = menu_web
+execp_command = $HOME/.config/tint2/top-label.sh web "Navegador de Web"
+execp_interval = 0.06
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 1
+execp_lclick_command = $HOME/.config/tint2/open-default-browser.sh
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 2 0
+execp_background_id = 0
+execp_centered = 0
+
+# 6: Separador 3
+execp = new
+execp_name = sep3
+execp_command = printf "  |  "
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_font = Sans 9
+execp_font_color = #587b89 100
+execp_padding = 0 0
+execp_background_id = 0
+execp_centered = 0
+
+# 7: Arquivo
+execp = new
+execp_name = menu_file
+execp_command = $HOME/.config/tint2/top-label.sh file "Arquivo"
+execp_interval = 0.06
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 1
+execp_lclick_command = pcmanfm
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 2 0
+execp_background_id = 0
+execp_centered = 0
+
+# 8: Separador 4
+execp = new
+execp_name = sep4
+execp_command = printf "  |  "
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_font = Sans 9
+execp_font_color = #587b89 100
+execp_padding = 0 0
+execp_background_id = 0
+execp_centered = 0
+
+# 9: Editor de texto
+execp = new
+execp_name = menu_editor
+execp_command = $HOME/.config/tint2/top-label.sh editor "Editor de texto"
+execp_interval = 0.06
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 1
+execp_lclick_command = mousepad
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 2 0
+execp_background_id = 0
+execp_centered = 0
+
+# 10: Espaçador
+execp = new
+execp_name = top_spacer
+execp_command = $HOME/.config/tint2/top-spacer.sh
+execp_interval = 10
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 0 0
+execp_background_id = 0
+execp_centered = 0
+
+# 11: Métricas
+execp = new
+execp_name = top_metrics
+execp_command = $HOME/.config/tint2/top-metrics.sh
+execp_interval = 1
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 1
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 2 0
+execp_background_id = 0
+execp_centered = 0
+EOF
+
+# 11. Scripts da barra inferior
+cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
+#!/bin/sh
+CUR=0
+if command -v xprop >/dev/null 2>&1; then
+  CUR=$(xprop -root _NET_CURRENT_DESKTOP 2>/dev/null | awk -F'= ' '{print $2}' | tr -d ' ')
+fi
+if [ -z "$CUR" ]; then
+  CUR=0
+fi
+
+if [ "$CUR" = "1" ]; then
+  D1="<span background=\"#0d252f\" foreground=\"#85a2ad\">  1  </span>"
+  D2="<span background=\"#286780\" foreground=\"#ffffff\"><b>  2  </b></span>"
+else
+  D1="<span background=\"#286780\" foreground=\"#ffffff\"><b>  1  </b></span>"
+  D2="<span background=\"#0d252f\" foreground=\"#85a2ad\">  2  </span>"
+fi
+
+printf "%s   %s" "$D1" "$D2"
+EOF
+chmod +x "$HOME/.config/tint2/bottom-workspaces.sh"
+
+cat <<'EOF' > "$HOME/.config/tint2/bottom-net.sh"
+#!/bin/sh
+IFACE=$(ip -4 route show default 2>/dev/null | awk '/dev/ {print $5; exit}')
+if [ -n "$IFACE" ]; then
+  printf "Rede: %s   |" "$IFACE"
+else
+  printf "Rede: off   |"
+fi
+EOF
+chmod +x "$HOME/.config/tint2/bottom-net.sh"
+
+cat <<'EOF' > "$HOME/.config/tint2/bottom-vol.sh"
+#!/bin/sh
+VOL="Vol: --"
+if command -v pactl >/dev/null 2>&1; then
+  MUTE=$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | awk '{print $2}')
+  V=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | awk -F'/' 'NR==1 {gsub(/[^0-9]/,"",$2); print $2}')
+  if [ "$MUTE" = "yes" ]; then
+    VOL="Vol: Mudo"
+  elif [ -n "$V" ]; then
+    if [ "$V" -gt 100 ]; then
+      V=100
+    fi
+    VOL="Vol: ${V}%"
+  fi
+elif command -v amixer >/dev/null 2>&1; then
+  V=$(amixer get Master 2>/dev/null | awk -F'[][]' '/%/ {gsub(/[^0-9]/,"",$2); print $2; exit}')
+  if [ -n "$V" ]; then
+    if [ "$V" -gt 100 ]; then
+      V=100
+    fi
+    VOL="Vol: ${V}%"
+  fi
+fi
+printf "   %s     " "$VOL"
+EOF
+chmod +x "$HOME/.config/tint2/bottom-vol.sh"
+
+cat <<EOF > "$HOME/.config/tint2/tint2-bottom.tint2rc"
+rounded = 0
+border_width = 1
+background_color = #0c222b 92
+border_color = #1e3e4b 80
+
+rounded = 2
+border_width = 1
+background_color = #143947 98
+border_color = #529db8 95
+
+panel_items = ETEEC
+panel_size = 100% 28
+panel_position = bottom center horizontal
+panel_layer = bottom
+panel_background_id = 1
+font_shadow = 0
+
+execp = new
+execp_name = bottom_workspaces
+execp_command = $HOME/.config/tint2/bottom-workspaces.sh
+execp_interval = 1
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 1
+execp_lclick_command = sh -c 'CUR=\$(xprop -root _NET_CURRENT_DESKTOP 2>/dev/null | awk -F"= " "{print \$2}" | tr -d " "); if [ "\$CUR" = "0" ]; then wmctrl -s 1 2>/dev/null || true; else wmctrl -s 0 2>/dev/null || true; fi'
+execp_font = Sans Bold 9
+execp_font_color = #e6eff2 100
+execp_padding = 5 2
+execp_background_id = 2
+execp_centered = 1
+
+taskbar_mode = single_desktop
+taskbar_padding = 2 2 2
+taskbar_background_id = 0
+taskbar_name = 0
+taskbar_distribute_size = 0
+task_icon = 1
+task_text = 0
+task_centered = 1
+task_maximum_width = 34
+task_padding = 4 2 2
+task_background_id = 0
+task_font = Sans 8
+task_font_color = #cfdbe0 100
+
+execp = new
+execp_name = bottom_net
+execp_command = $HOME/.config/tint2/bottom-net.sh
+execp_interval = 3
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_lclick_command = sh -c 'if command -v nm-connection-editor >/dev/null 2>&1; then exec nm-connection-editor; elif command -v nmtui >/dev/null 2>&1 && command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e nmtui; elif command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e "sh -c '\''ip -br addr; echo ---; ip route; read -r _'\''"; fi'
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 4 2
+execp_background_id = 0
+execp_centered = 0
+
+execp = new
+execp_name = bottom_vol
+execp_command = $HOME/.config/tint2/bottom-vol.sh
+execp_interval = 3
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_lclick_command = sh -c 'if command -v pavucontrol >/dev/null 2>&1; then exec pavucontrol; elif command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e alsamixer; fi'
+execp_font = Sans 9
+execp_font_color = #dce7ec 100
+execp_padding = 4 2
+execp_background_id = 0
+execp_centered = 0
+
+time1_format = %H:%M
+time1_font = Sans Bold 9
+clock_font_color = #e6eff2 100
+clock_padding = 12 2
+clock_background_id = 0
+EOF
+
+# 12. Observador de hover via libX11 (XQueryPointer) com gravação atômica e cursor dinâmico
+cat <<'EOF' > "$HOME/.config/tint2/top-hover-cursor.py"
+#!/usr/bin/env python3
+import ctypes
+import os
+import subprocess
+import time
+
+if not os.environ.get("DISPLAY"):
+    os.environ["DISPLAY"] = ":0"
+
+USER_NAME = os.environ.get("USER") or "user"
+STATE_FILE = f"/tmp/tint2-hover-{USER_NAME}.state"
+TMP_FILE = f"{STATE_FILE}.tmp"
+
+class X11Pointer:
+    def __init__(self):
+        self.lib = None
+        self.dpy = None
+        self.root = None
+        try:
+            lib = ctypes.CDLL("libX11.so.6")
+            lib.XOpenDisplay.argtypes = [ctypes.c_char_p]
+            lib.XOpenDisplay.restype = ctypes.c_void_p
+            lib.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+            lib.XDefaultRootWindow.restype = ctypes.c_ulong
+            lib.XQueryPointer.argtypes = [
+                ctypes.c_void_p,
+                ctypes.c_ulong,
+                ctypes.POINTER(ctypes.c_ulong),
+                ctypes.POINTER(ctypes.c_ulong),
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_uint),
+            ]
+            lib.XQueryPointer.restype = ctypes.c_int
+            lib.XCloseDisplay.argtypes = [ctypes.c_void_p]
+
+            dpy = lib.XOpenDisplay(os.environ["DISPLAY"].encode("utf-8"))
+            if dpy:
+                self.lib = lib
+                self.dpy = dpy
+                self.root = lib.XDefaultRootWindow(dpy)
+        except Exception:
+            self.lib = None
+            self.dpy = None
+
+    def query(self):
+        if not self.lib or not self.dpy:
+            return None
+        try:
+            root_ret = ctypes.c_ulong()
+            child_ret = ctypes.c_ulong()
+            root_x = ctypes.c_int()
+            root_y = ctypes.c_int()
+            win_x = ctypes.c_int()
+            win_y = ctypes.c_int()
+            mask = ctypes.c_uint()
+            ok = self.lib.XQueryPointer(
+                self.dpy,
+                self.root,
+                ctypes.byref(root_ret),
+                ctypes.byref(child_ret),
+                ctypes.byref(root_x),
+                ctypes.byref(root_y),
+                ctypes.byref(win_x),
+                ctypes.byref(win_y),
+                ctypes.byref(mask),
+            )
+            if ok:
+                return int(root_x.value), int(root_y.value)
+        except Exception:
+            pass
+        return None
+
+    def close(self):
+        if self.lib and self.dpy:
+            try:
+                self.lib.XCloseDisplay(self.dpy)
+            except Exception:
+                pass
+            self.dpy = None
+
+def detect_item(x, y):
+    if y < 0 or y > 30:
+        return ""
+    if 0 <= x <= 88:
+        return "apps"
+    if 96 <= x <= 155:
+        return "term"
+    if 163 <= x <= 286:
+        return "web"
+    if 294 <= x <= 345:
+        return "file"
+    if 353 <= x <= 455:
+        return "editor"
+    return ""
+
+def write_state(val):
+    try:
+        with open(TMP_FILE, "w", encoding="utf-8") as f:
+            f.write(val)
+        os.replace(TMP_FILE, STATE_FILE)
+    except Exception:
+        pass
+
+def set_cursor(mode):
+    try:
+        subprocess.run(["xsetroot", "-cursor_name", mode], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    except Exception:
+        pass
+
+write_state("")
+set_cursor("left_ptr")
+last_item = ""
+ptr = X11Pointer()
+
+try:
+    while True:
+        pos = ptr.query()
+        item = detect_item(pos[0], pos[1]) if pos is not None else ""
+        if item != last_item:
+            write_state(item)
+            set_cursor("hand2" if item else "left_ptr")
+            last_item = item
+        time.sleep(0.05)
+finally:
+    ptr.close()
+EOF
+chmod +x "$HOME/.config/tint2/top-hover-cursor.py"
+
+# 13. Conky lateral direito
+cat <<'EOF' > "$HOME/.config/conky/conky.conf"
+conky.config = {
+    own_window = true,
+    own_window_type = 'normal',
+    own_window_transparent = false,
+    own_window_argb_visual = true,
+    own_window_argb_value = 185,
+    own_window_colour = '0c232c',
+    own_window_hints = 'undecorated,below,sticky,skip_taskbar,skip_pager',
+    double_buffer = true,
+    update_interval = 3.0,
+    alignment = 'top_right',
+    gap_x = 18,
+    gap_y = 48,
+    minimum_width = 230,
+    maximum_width = 250,
+    draw_shades = false,
+    draw_outline = false,
+    draw_borders = true,
+    border_width = 1,
+    default_color = 'dce7ec',
+    default_outline_color = '1d4250',
+    use_xft = true,
+    font = 'DejaVu Sans:size=9',
+};
+
+conky.text = [[
+${font DejaVu Sans:bold:size=10}  SISTEMA${font}
+${hr 1}
+Usuário: ${execi 3600 whoami}
+Máquina: ${nodename}
+
+${font DejaVu Sans:bold:size=9}HDD${font}
+${hr 1}
+• Sistema (/):
+  ${fs_used /} / ${fs_size /} (${fs_used_perc /}%)
+  ${fs_bar 6 /}
+
+• Home (/home):
+  ${fs_used /home} / ${fs_size /home} (${fs_used_perc /home}%)
+  ${fs_bar 6 /home}
+]];
+EOF
+
+# 14. Autostart do Openbox
+cat <<'EOF' > "$HOME/.config/openbox/autostart"
+export DISPLAY="${DISPLAY:-:0}"
+
+if command -v lxpolkit >/dev/null 2>&1; then
+    lxpolkit &
+elif [ -x /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 ]; then
+    /usr/lib/policykit-1-gnome/polkit-gnome-authentication-agent-1 &
+fi
+
+if [ -f "$HOME/.local/share/backgrounds/openbox-petrol.png" ]; then
+    feh --no-fehbg --bg-fill "$HOME/.local/share/backgrounds/openbox-petrol.png" &
+else
+    xsetroot -solid "#092934" &
+fi
+
+xsetroot -cursor_name left_ptr 2>/dev/null || true
+
+if command -v wmctrl >/dev/null 2>&1; then
+    wmctrl -n 2 2>/dev/null || true
+elif command -v xprop >/dev/null 2>&1; then
+    xprop -root -f _NET_NUMBER_OF_DESKTOPS 32c -set _NET_NUMBER_OF_DESKTOPS 2 2>/dev/null || true
+fi
+
+killall -q pasystray volumeicon nm-applet 2>/dev/null || true
+killall -q pcmanfm 2>/dev/null || true
+pkill -9 -f tint2 2>/dev/null || true
+killall -q conky 2>/dev/null || true
+pkill -9 -f top-hover-cursor.py 2>/dev/null || true
+rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
+
+(sleep 0.4 && pcmanfm --desktop &)
+(sleep 0.8 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc" &)
+(sleep 1.2 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc" &)
+(sleep 1.6 && conky -c "$HOME/.config/conky/conky.conf" &)
+(sleep 1.8 && DISPLAY="${DISPLAY:-:0}" python3 "$HOME/.config/tint2/top-hover-cursor.py" &)
+EOF
+chmod +x "$HOME/.config/openbox/autostart"
+
+echo "Configuração atualizada: métricas posicionadas a ~8px do canto superior direito."
