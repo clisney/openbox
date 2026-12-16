@@ -31,7 +31,7 @@ for pkg in wmctrl rofi; do
   fi
 done
 if [ -n "$MISSING_PKGS" ]; then
-  echo "Instalando pacotes:$MISSING_PKGS"
+  echo "A instalar pacotes:$MISSING_PKGS"
   sudo apt-get update -qq
   # shellcheck disable=SC2086
   sudo apt-get install -y -qq $MISSING_PKGS || true
@@ -222,7 +222,7 @@ gtk-application-prefer-dark-theme=1
 gtk-font-name=Sans 9
 EOF
 
-# 6. Rótulo dinâmico com efeito verde escuro (#0f4c2c) ao passar o mouse
+# 6. Rótulo dinâmico com efeito verde escuro (#0f4c2c) ao passar o rato
 cat <<'EOF' > "$HOME/.config/tint2/top-label.sh"
 #!/bin/sh
 KEY="$1"
@@ -241,7 +241,7 @@ fi
 EOF
 chmod +x "$HOME/.config/tint2/top-label.sh"
 
-# 7. Helper para abrir o navegador padrão do sistema
+# 7. Helper para abrir o navegador predefinido do sistema
 cat <<'EOF' > "$HOME/.config/tint2/open-default-browser.sh"
 #!/bin/sh
 if command -v xdg-settings >/dev/null 2>&1; then
@@ -274,7 +274,7 @@ done
 EOF
 chmod +x "$HOME/.config/tint2/open-default-browser.sh"
 
-# 8. Espaçador na mesma posição da Captura de Tela (39)
+# 8. Espaçador na mesma posição da Captura de Tela (40)
 cat <<'EOF' > "$HOME/.config/tint2/top-spacer.sh"
 #!/bin/sh
 PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
@@ -671,7 +671,7 @@ clock_padding = 12 2
 clock_background_id = 0
 EOF
 
-# 12. Observador de hover direto via libX11 (XQueryPointer) com gravação atômica
+# 12. Observador de hover via libX11 (XQueryPointer) com gravação atômica e cursor dinâmico
 cat <<'EOF' > "$HOME/.config/tint2/top-hover-cursor.py"
 #!/usr/bin/env python3
 import ctypes
@@ -875,9 +875,10 @@ fi
 
 killall -q pasystray volumeicon nm-applet 2>/dev/null || true
 killall -q pcmanfm 2>/dev/null || true
-killall -q tint2 2>/dev/null || true
+pkill -9 -f tint2 2>/dev/null || true
 killall -q conky 2>/dev/null || true
-pkill -f top-hover-cursor.py 2>/dev/null || true
+pkill -9 -f top-hover-cursor.py 2>/dev/null || true
+rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 
 (sleep 0.4 && pcmanfm --desktop &)
 (sleep 0.8 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc" &)
@@ -887,4 +888,4 @@ pkill -f top-hover-cursor.py 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: posição das métricas mantida e hover verde escuro via X11."
+echo "Configuração atualizada: layout mantido e hover verde escuro aplicado com reinício limpo."
