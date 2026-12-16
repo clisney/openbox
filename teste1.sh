@@ -873,14 +873,30 @@ elif command -v xprop >/dev/null 2>&1; then
     xprop -root -f _NET_NUMBER_OF_DESKTOPS 32c -set _NET_NUMBER_OF_DESKTOPS 2 2>/dev/null || true
 fi
 
+DESKTOP_DIR="$HOME/Desktop"
+if [ -d "$HOME/Área de trabalho" ]; then
+  DESKTOP_DIR="$HOME/Área de trabalho"
+elif [ -d "$HOME/Área de Trabalho" ]; then
+  DESKTOP_DIR="$HOME/Área de Trabalho"
+fi
+
+for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"; do
+  if [ -f "$f" ]; then
+    chmod +x "$f" 2>/dev/null || true
+    if command -v gio >/dev/null 2>&1; then
+      gio set "$f" metadata::trusted true 2>/dev/null || true
+    fi
+  fi
+done
+
 killall -q pasystray volumeicon nm-applet 2>/dev/null || true
-killall -q pcmanfm 2>/dev/null || true
+pkill -9 -f pcmanfm 2>/dev/null || true
 pkill -9 -f tint2 2>/dev/null || true
 killall -q conky 2>/dev/null || true
 pkill -9 -f top-hover-cursor.py 2>/dev/null || true
 rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 
-(sleep 0.4 && pcmanfm --desktop &)
+(sleep 0.5 && pcmanfm --desktop &)
 (sleep 0.8 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc" &)
 (sleep 1.2 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc" &)
 (sleep 1.6 && conky -c "$HOME/.config/conky/conky.conf" &)
@@ -888,4 +904,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: métricas posicionadas a ~8px do canto superior direito."
+echo "Configuração atualizada: ícones da área de trabalho corrigidos e abertura direta sem aviso de script."
