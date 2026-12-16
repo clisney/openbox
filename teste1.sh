@@ -25,7 +25,7 @@ fi
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
 MISSING_PKGS=""
-for pkg in wmctrl wofi; do
+for pkg in wmctrl rofi python3-tk; do
   if ! dpkg -s "$pkg" >/dev/null 2>&1; then
     MISSING_PKGS="$MISSING_PKGS $pkg"
   fi
@@ -69,10 +69,9 @@ cat <<EOF > "$DESKTOP_DIR/Home.desktop"
 Version=1.0
 Type=Application
 Name=Home
-GenericName=Home
 Comment=Pasta pessoal
 Exec=pcmanfm "$HOME"
-Icon=user-home
+Icon=folder-home
 Terminal=false
 Categories=System;FileManager;
 EOF
@@ -82,7 +81,6 @@ cat <<EOF > "$DESKTOP_DIR/Documentos.desktop"
 Version=1.0
 Type=Application
 Name=Documentos
-GenericName=Documentos
 Comment=Documentos
 Exec=pcmanfm "$DOCS_DIR"
 Icon=folder-documents
@@ -95,7 +93,6 @@ cat <<EOF > "$DESKTOP_DIR/Downloads.desktop"
 Version=1.0
 Type=Application
 Name=Downloads
-GenericName=Downloads
 Comment=Downloads
 Exec=pcmanfm "$DOWN_DIR"
 Icon=folder-downloads
@@ -108,15 +105,14 @@ cat <<'EOF' > "$DESKTOP_DIR/Lixeira.desktop"
 Version=1.0
 Type=Application
 Name=Lixeira
-GenericName=Lixeira
 Comment=Lixeira
 Exec=pcmanfm trash:///
-Icon=user-trash-full
+Icon=user-trash
 Terminal=false
 Categories=System;FileManager;
 EOF
 
-chmod +x "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"
+chmod 755 "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"
 
 if command -v gio >/dev/null 2>&1; then
   for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"; do
@@ -124,7 +120,7 @@ if command -v gio >/dev/null 2>&1; then
   done
 fi
 
-# 3. Configuração do pcmanfm para executar sem perguntar
+# 3. Configuração do pcmanfm para executar sem perguntar e exibir nomes limpos
 cat <<'EOF' > "$HOME/.config/pcmanfm/default/pcmanfm.conf"
 [config]
 bm_open_method=0
@@ -326,7 +322,7 @@ printf "CPU: %s%%   |   RAM: %s GiB / %s GiB (%s)   |   %s   |   IP: %s  " \
 EOF
 chmod +x "$HOME/.config/tint2/top-metrics.sh"
 
-# 9. Painel superior: Aplicativos -> wofi, Navegador de Web -> navegador padrão, métricas à direita
+# 9. Painel superior: Aplicativos -> rofi, Navegador de Web -> navegador padrão, métricas à direita
 cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
 rounded = 0
 border_width = 1
@@ -340,7 +336,7 @@ panel_layer = bottom
 panel_background_id = 1
 font_shadow = 0
 
-# 1: Aplicativos (wofi)
+# 1: Aplicativos (rofi)
 execp = new
 execp_name = menu_apps
 execp_command = printf "  Aplicativos"
@@ -349,7 +345,7 @@ execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 0
-execp_lclick_command = sh -c 'if command -v wofi >/dev/null 2>&1; then exec wofi --show drun; elif command -v rofi >/dev/null 2>&1; then exec rofi -show drun; elif command -v xfce4-appfinder >/dev/null 2>&1; then exec xfce4-appfinder; fi'
+execp_lclick_command = sh -c 'if command -v rofi >/dev/null 2>&1; then exec rofi -show drun -modi drun,run; elif command -v wofi >/dev/null 2>&1; then exec wofi --show drun; elif command -v xfce4-appfinder >/dev/null 2>&1; then exec xfce4-appfinder; fi'
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
 execp_padding = 4 0
@@ -511,7 +507,7 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 10. Scripts da barra inferior
+# 10. Scripts da barra inferior (volume limitado a 100%)
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -550,16 +546,22 @@ cat <<'EOF' > "$HOME/.config/tint2/bottom-vol.sh"
 VOL="Vol: --"
 if command -v pactl >/dev/null 2>&1; then
   MUTE=$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | awk '{print $2}')
-  V=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | awk -F'/' 'NR==1 {gsub(/ /,"",$2); print $2}')
+  V=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | awk -F'/' 'NR==1 {gsub(/[^0-9]/,"",$2); print $2}')
   if [ "$MUTE" = "yes" ]; then
     VOL="Vol: Mudo"
   elif [ -n "$V" ]; then
-    VOL="Vol: ${V}"
+    if [ "$V" -gt 100 ]; then
+      V=100
+    fi
+    VOL="Vol: ${V}%"
   fi
 elif command -v amixer >/dev/null 2>&1; then
-  V=$(amixer get Master 2>/dev/null | awk -F'[][]' '/%/ {print $2; exit}')
+  V=$(amixer get Master 2>/dev/null | awk -F'[][]' '/%/ {gsub(/[^0-9]/,"",$2); print $2; exit}')
   if [ -n "$V" ]; then
-    VOL="Vol: ${V}"
+    if [ "$V" -gt 100 ]; then
+      V=100
+    fi
+    VOL="Vol: ${V}%"
   fi
 fi
 printf "   %s     " "$VOL"
@@ -650,7 +652,61 @@ clock_padding = 12 2
 clock_background_id = 0
 EOF
 
-# 11. Conky lateral direito
+# 11. Observador de cursor ao passar o mouse nos menus superiores (0..440px, Y 0..30px)
+cat <<'EOF' > "$HOME/.config/tint2/top-hover-cursor.py"
+#!/usr/bin/env python3
+import subprocess
+import time
+
+try:
+    import tkinter as tk
+    root = tk.Tk()
+    root.withdraw()
+    has_tk = True
+except Exception:
+    root = None
+    has_tk = False
+
+def get_pointer():
+    if has_tk:
+        try:
+            return root.winfo_pointerx(), root.winfo_pointery()
+        except Exception:
+            pass
+    try:
+        out = subprocess.check_output(["xdotool", "getmouselocation"], stderr=subprocess.DEVNULL, text=True)
+        x = y = None
+        for part in out.split():
+            if part.startswith("x:"):
+                x = int(part.split(":", 1)[1])
+            elif part.startswith("y:"):
+                y = int(part.split(":", 1)[1])
+        if x is not None and y is not None:
+            return x, y
+    except Exception:
+        pass
+    return None
+
+def set_cursor(mode):
+    try:
+        subprocess.run(["xsetroot", "-cursor_name", mode], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    except Exception:
+        pass
+
+last_state = None
+while True:
+    pos = get_pointer()
+    if pos is not None:
+        x, y = pos
+        over_menu = (0 <= x <= 440 and 0 <= y <= 30)
+        if over_menu != last_state:
+            set_cursor("hand2" if over_menu else "left_ptr")
+            last_state = over_menu
+    time.sleep(0.08)
+EOF
+chmod +x "$HOME/.config/tint2/top-hover-cursor.py"
+
+# 12. Conky lateral direito
 cat <<'EOF' > "$HOME/.config/conky/conky.conf"
 conky.config = {
     own_window = true,
@@ -695,7 +751,7 @@ ${hr 1}
 ]];
 EOF
 
-# 12. Autostart do Openbox
+# 13. Autostart do Openbox
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
@@ -709,6 +765,8 @@ else
     xsetroot -solid "#092934" &
 fi
 
+xsetroot -cursor_name left_ptr 2>/dev/null || true
+
 if command -v wmctrl >/dev/null 2>&1; then
     wmctrl -n 2 2>/dev/null || true
 elif command -v xprop >/dev/null 2>&1; then
@@ -719,12 +777,14 @@ killall -q pasystray volumeicon nm-applet 2>/dev/null || true
 killall -q pcmanfm 2>/dev/null || true
 killall -q tint2 2>/dev/null || true
 killall -q conky 2>/dev/null || true
+pkill -f top-hover-cursor.py 2>/dev/null || true
 
 (sleep 0.4 && pcmanfm --desktop &)
 (sleep 0.8 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc" &)
 (sleep 1.2 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc" &)
 (sleep 1.6 && conky -c "$HOME/.config/conky/conky.conf" &)
+(sleep 1.8 && python3 "$HOME/.config/tint2/top-hover-cursor.py" &)
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: Aplicativos -> wofi, Navegador -> navegador padrão e métricas à direita."
+echo "Configuração atualizada: rofi no menu Aplicativos, cursor dinâmico no topo, volume até 100% e atalhos ajustados."
