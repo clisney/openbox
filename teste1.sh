@@ -71,7 +71,7 @@ Type=Application
 Name=Home
 Comment=Pasta pessoal
 Exec=pcmanfm "$HOME"
-Icon=folder-home
+Icon=folder
 Terminal=false
 Categories=System;FileManager;
 EOF
@@ -95,7 +95,7 @@ Type=Application
 Name=Downloads
 Comment=Downloads
 Exec=pcmanfm "$DOWN_DIR"
-Icon=folder-downloads
+Icon=folder-download
 Terminal=false
 Categories=System;FileManager;
 EOF
@@ -112,7 +112,7 @@ Terminal=false
 Categories=System;FileManager;
 EOF
 
-chmod 755 "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"
+chmod +x "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"
 
 if command -v gio >/dev/null 2>&1; then
   for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"; do
@@ -274,22 +274,22 @@ done
 EOF
 chmod +x "$HOME/.config/tint2/open-default-browser.sh"
 
-# 8. Espaçador calibrado para não cortar o IP e manter margem igual à da hora
+# 8. Espaçador ajustado para encostar CPU/RAM/Online/IP no canto superior direito
 cat <<'EOF' > "$HOME/.config/tint2/top-spacer.sh"
 #!/bin/sh
 PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
 if [ -z "$PX_W" ]; then
   PX_W=1366
 fi
-SPACES=$(( (PX_W - 840) / 6 ))
-if [ "$SPACES" -lt 4 ]; then
-  SPACES=4
+SPACES=$(( (PX_W - 650) / 5 ))
+if [ "$SPACES" -lt 12 ]; then
+  SPACES=12
 fi
 printf "%*s" "$SPACES" ""
 EOF
 chmod +x "$HOME/.config/tint2/top-spacer.sh"
 
-# 9. Métricas com margem direita alinhada à hora
+# 9. Métricas alinhadas à extrema direita da barra superior
 cat <<'EOF' > "$HOME/.config/tint2/top-metrics.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
@@ -336,7 +336,7 @@ else
   IP="sem IP"
 fi
 
-printf "CPU: %s%% | RAM: %s GiB / %s GiB (%s) | %s | IP: %s   " \
+printf "CPU: %s%% | RAM: %s GiB / %s GiB (%s) | %s | IP: %s" \
   "$CPU" "$RAM_USED" "$RAM_TOT" "$RAM_PCT" "$NET" "$IP"
 EOF
 chmod +x "$HOME/.config/tint2/top-metrics.sh"
@@ -521,7 +521,7 @@ execp_continuous = 0
 execp_markup = 1
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
-execp_padding = 2 0
+execp_padding = 0 0
 execp_background_id = 0
 execp_centered = 0
 EOF
@@ -835,4 +835,4 @@ pkill -f top-hover-cursor.py 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: IP sem corte na direita e hover verde responsivo."
+echo "Configuração atualizada: ícones da área de trabalho corrigidos e métricas mais próximas do canto direito."
