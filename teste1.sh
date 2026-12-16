@@ -25,7 +25,7 @@ fi
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
 if ! dpkg -s wmctrl >/dev/null 2>&1; then
-  echo "Instalando wmctrl..."
+  echo "A instalar wmctrl..."
   sudo apt-get update -qq
   sudo apt-get install -y -qq wmctrl || true
 fi
@@ -153,7 +153,7 @@ x=24
 y=372
 EOF
 
-# 4. Garante 2 áreas de trabalho e centralização padrão de novas janelas no Openbox rc.xml
+# 4. Garante 2 áreas de trabalho no Openbox rc.xml (sem regra global que mova painéis)
 RC_XML="$HOME/.config/openbox/rc.xml"
 if [ ! -f "$RC_XML" ] && [ -f /etc/xdg/openbox/rc.xml ]; then
   cp /etc/xdg/openbox/rc.xml "$RC_XML"
@@ -199,22 +199,10 @@ for tag, val in [
     el.text = val
 
 apps = root.find("ob:applications", ns)
-if apps is None:
-    apps = ET.SubElement(root, f"{ob_ns}applications")
-
-has_center_rule = False
-for app in apps.findall("ob:application", ns):
-    if app.attrib.get("class") == "*":
-        has_center_rule = True
-        break
-
-if not has_center_rule:
-    app_el = ET.SubElement(apps, f"{ob_ns}application", {"class": "*"})
-    pos_el = ET.SubElement(app_el, f"{ob_ns}position", {"force": "no"})
-    x_el = ET.SubElement(pos_el, f"{ob_ns}x")
-    x_el.text = "center"
-    y_el = ET.SubElement(pos_el, f"{ob_ns}y")
-    y_el.text = "center"
+if apps is not None:
+    for app in list(apps.findall("ob:application", ns)):
+        if app.attrib.get("class") == "*":
+            apps.remove(app)
 
 tree.write(path, encoding="utf-8", xml_declaration=True)
 PY
@@ -302,7 +290,7 @@ PY
 EOF
 chmod +x "$HOME/.config/tint2/app-launcher-center.sh"
 
-# 7. Script de clique na barra superior: mapeia exatamente cada item pelo X do ponteiro
+# 7. Script de clique na barra superior
 cat <<'EOF' > "$HOME/.config/tint2/top-click.sh"
 #!/bin/sh
 X=""
@@ -326,12 +314,6 @@ if [ -z "$X" ]; then
   X=0
 fi
 
-# Faixas horizontais na barra superior:
-# Aplicativos      -> 0..88
-# Terminal         -> 89..152
-# Navegador de Web -> 153..282
-# Arquivo          -> 283..338
-# Editor de texto  -> 339..450
 if [ "$X" -lt 89 ]; then
   exec "$HOME/.config/tint2/app-launcher-center.sh"
 elif [ "$X" -lt 153 ]; then
@@ -474,7 +456,7 @@ printf "%s   |   %s     " "$NET" "$VOL"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-right-status.sh"
 
-# 11. Clique na rede/volume: se clicar na região de Rede abre configuração de rede, senão abre volume
+# 11. Clique na rede/volume
 cat <<'EOF' > "$HOME/.config/tint2/bottom-right-click.sh"
 #!/bin/sh
 X=""
@@ -486,7 +468,6 @@ W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
 [ -z "$W" ] && W=1366
 [ -z "$X" ] && X=$((W - 90))
 
-# Metade esquerda do bloco (mais longe do relógio) = Rede; metade direita = Volume
 if [ "$X" -lt $((W - 115)) ]; then
   if command -v nm-connection-editor >/dev/null 2>&1; then
     exec nm-connection-editor
@@ -673,17 +654,15 @@ elif command -v xprop >/dev/null 2>&1; then
 fi
 
 killall -q pasystray volumeicon nm-applet 2>/dev/null || true
-
 killall -q pcmanfm 2>/dev/null || true
-(sleep 0.4 && pcmanfm --desktop &)
-
 killall -q tint2 2>/dev/null || true
-(sleep 0.7 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc") &
-(sleep 0.9 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc") &
-
 killall -q conky 2>/dev/null || true
-(sleep 1.2 && conky -c "$HOME/.config/conky/conky.conf") &
+
+(sleep 0.4 && pcmanfm --desktop &)
+(sleep 0.8 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc" &)
+(sleep 1.2 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc" &)
+(sleep 1.6 && conky -c "$HOME/.config/conky/conky.conf" &)
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração concluída: Aplicativos (centralizado), xfce4-terminal, firefox, pcmanfm, mousepad e configuração de rede."
+echo "Configuração restaurada sem sobreposição de painéis."
