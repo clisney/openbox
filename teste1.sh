@@ -69,7 +69,6 @@ cat <<EOF > "$DESKTOP_DIR/Home.desktop"
 Version=1.0
 Type=Application
 Name=Home
-GenericName=Home
 Comment=Pasta pessoal
 Exec=pcmanfm "$HOME"
 Icon=folder-home
@@ -82,7 +81,6 @@ cat <<EOF > "$DESKTOP_DIR/Documentos.desktop"
 Version=1.0
 Type=Application
 Name=Documentos
-GenericName=Documentos
 Comment=Documentos
 Exec=pcmanfm "$DOCS_DIR"
 Icon=folder-documents
@@ -95,7 +93,6 @@ cat <<EOF > "$DESKTOP_DIR/Downloads.desktop"
 Version=1.0
 Type=Application
 Name=Downloads
-GenericName=Downloads
 Comment=Downloads
 Exec=pcmanfm "$DOWN_DIR"
 Icon=folder-downloads
@@ -108,10 +105,9 @@ cat <<'EOF' > "$DESKTOP_DIR/Lixeira.desktop"
 Version=1.0
 Type=Application
 Name=Lixeira
-GenericName=Lixeira
 Comment=Lixeira
 Exec=pcmanfm trash:///
-Icon=user-trash-full
+Icon=user-trash
 Terminal=false
 Categories=System;FileManager;
 EOF
@@ -226,7 +222,7 @@ gtk-application-prefer-dark-theme=1
 gtk-font-name=Sans 9
 EOF
 
-# 6. Helper para formatar cada rótulo do menu superior com hover verde quando ativo
+# 6. Rótulo dinâmico com efeito verde escuro (#0f4c2c) ao passar o mouse
 cat <<'EOF' > "$HOME/.config/tint2/top-label.sh"
 #!/bin/sh
 KEY="$1"
@@ -238,7 +234,7 @@ if [ -f "$STATE_FILE" ]; then
 fi
 
 if [ "$ACTIVE" = "$KEY" ]; then
-  printf "<span background=\"#1e6f46\" foreground=\"#ffffff\"><b> %s </b></span>" "$TEXT"
+  printf "<span background=\"#0f4c2c\" foreground=\"#e8f8ef\"><b> %s </b></span>" "$TEXT"
 else
   printf " %s " "$TEXT"
 fi
@@ -278,22 +274,22 @@ done
 EOF
 chmod +x "$HOME/.config/tint2/open-default-browser.sh"
 
-# 8. Espaçador dinâmico para empurrar CPU/RAM/Online/IP para o canto superior direito
+# 8. Espaçador para levar CPU/RAM/Online/IP bem para o canto superior direito
 cat <<'EOF' > "$HOME/.config/tint2/top-spacer.sh"
 #!/bin/sh
 PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
 if [ -z "$PX_W" ]; then
   PX_W=1366
 fi
-SPACES=$(( (PX_W - 860) / 7 ))
-if [ "$SPACES" -lt 4 ]; then
-  SPACES=4
+SPACES=$(( (PX_W - 760) / 6 ))
+if [ "$SPACES" -lt 6 ]; then
+  SPACES=6
 fi
 printf "%*s" "$SPACES" ""
 EOF
 chmod +x "$HOME/.config/tint2/top-spacer.sh"
 
-# 9. Métricas à direita da barra superior
+# 9. Métricas encostadas mais à direita da barra superior
 cat <<'EOF' > "$HOME/.config/tint2/top-metrics.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
@@ -340,12 +336,12 @@ else
   IP="sem IP"
 fi
 
-printf "CPU: %s%%   |   RAM: %s GiB / %s GiB (%s)   |   %s   |   IP: %s  " \
+printf "CPU: %s%%  |  RAM: %s GiB / %s GiB (%s)  |  %s  |  IP: %s" \
   "$CPU" "$RAM_USED" "$RAM_TOT" "$RAM_PCT" "$NET" "$IP"
 EOF
 chmod +x "$HOME/.config/tint2/top-metrics.sh"
 
-# 10. Painel superior com hover verde nos 5 menus
+# 10. Painel superior com hover verde escuro e métricas bem à direita
 cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
 rounded = 0
 border_width = 1
@@ -363,7 +359,7 @@ font_shadow = 0
 execp = new
 execp_name = menu_apps
 execp_command = $HOME/.config/tint2/top-label.sh apps "Aplicativos"
-execp_interval = 0.15
+execp_interval = 0.12
 execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
@@ -394,7 +390,7 @@ execp_centered = 0
 execp = new
 execp_name = menu_term
 execp_command = $HOME/.config/tint2/top-label.sh term "Terminal"
-execp_interval = 0.15
+execp_interval = 0.12
 execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
@@ -425,7 +421,7 @@ execp_centered = 0
 execp = new
 execp_name = menu_web
 execp_command = $HOME/.config/tint2/top-label.sh web "Navegador de Web"
-execp_interval = 0.15
+execp_interval = 0.12
 execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
@@ -456,7 +452,7 @@ execp_centered = 0
 execp = new
 execp_name = menu_file
 execp_command = $HOME/.config/tint2/top-label.sh file "Arquivo"
-execp_interval = 0.15
+execp_interval = 0.12
 execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
@@ -487,7 +483,7 @@ execp_centered = 0
 execp = new
 execp_name = menu_editor
 execp_command = $HOME/.config/tint2/top-label.sh editor "Editor de texto"
-execp_interval = 0.15
+execp_interval = 0.12
 execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
@@ -525,7 +521,7 @@ execp_continuous = 0
 execp_markup = 1
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
-execp_padding = 4 0
+execp_padding = 2 0
 execp_background_id = 0
 execp_centered = 0
 EOF
@@ -675,7 +671,7 @@ clock_padding = 12 2
 clock_background_id = 0
 EOF
 
-# 12. Observador de hover verde e cursor nos 5 menus superiores
+# 12. Observador de hover verde escuro e cursor nos 5 menus superiores
 cat <<'EOF' > "$HOME/.config/tint2/top-hover-cursor.py"
 #!/usr/bin/env python3
 import os
@@ -753,7 +749,7 @@ while True:
             write_state(item)
             set_cursor("hand2" if item else "left_ptr")
             last_item = item
-    time.sleep(0.08)
+    time.sleep(0.06)
 EOF
 chmod +x "$HOME/.config/tint2/top-hover-cursor.py"
 
@@ -838,4 +834,4 @@ pkill -f top-hover-cursor.py 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada com efeito verde de hover nos menus superiores."
+echo "Configuração atualizada: hover verde escuro nos menus superiores e métricas alinhadas mais à direita."
