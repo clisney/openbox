@@ -352,7 +352,7 @@ PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
 if [ -z "$PX_W" ]; then
   PX_W=1366
 fi
-APPROX_COLS=$(awk -v w="$PX_W" 'BEGIN {printf "%d", w / 7.2}')
+APPROX_COLS=$(awk -v w="$PX_W" 'BEGIN {printf "%d", w / 6.3}')
 SPACES=$((APPROX_COLS - ${#LEFT} - ${#PLAIN_RIGHT}))
 if [ "$SPACES" -lt 4 ]; then
   SPACES=4
@@ -363,7 +363,7 @@ printf "%s%s%s" "$LEFT" "$PAD" "$RIGHT"
 EOF
 chmod +x "$HOME/.config/tint2/top-bar.sh"
 
-# Áreas de trabalho 1 e 2 com estilo discreto em relevo
+# Áreas de trabalho 1 e 2 com espaçamento e relevo refinados
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -375,18 +375,18 @@ if [ -z "$CUR" ]; then
 fi
 
 if [ "$CUR" = "1" ]; then
-  D1="<span foreground=\"#8faab5\"> 1 </span>"
-  D2="<span background=\"#1e4d60\" foreground=\"#ffffff\"><b> 2 </b></span>"
+  D1="<span background=\"#0f2b36\" foreground=\"#8da9b4\">  1  </span>"
+  D2="<span background=\"#235b70\" foreground=\"#ffffff\"><b>  2  </b></span>"
 else
-  D1="<span background=\"#1e4d60\" foreground=\"#ffffff\"><b> 1 </b></span>"
-  D2="<span foreground=\"#8faab5\"> 2 </span>"
+  D1="<span background=\"#235b70\" foreground=\"#ffffff\"><b>  1  </b></span>"
+  D2="<span background=\"#0f2b36\" foreground=\"#8da9b4\">  2  </span>"
 fi
 
-printf "%s|%s" "$D1" "$D2"
+printf "%s  %s" "$D1" "$D2"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-workspaces.sh"
 
-# Rede e volume limpos ao lado do horário (sem caracteres que geram quadrados)
+# Rede e volume ao lado do horário com espaçamento uniforme
 cat <<'EOF' > "$HOME/.config/tint2/bottom-right-status.sh"
 #!/bin/sh
 VOL="Vol: --"
@@ -412,7 +412,7 @@ else
   NET="Rede: off"
 fi
 
-printf "%s   |   %s   " "$NET" "$VOL"
+printf "%s   |   %s    " "$NET" "$VOL"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-right-status.sh"
 
@@ -453,8 +453,8 @@ border_color = #1e3e4b 80
 
 rounded = 2
 border_width = 1
-background_color = #133442 95
-border_color = #367891 90
+background_color = #153c4b 98
+border_color = #4c95b0 95
 
 panel_items = ETEC
 panel_size = 100% 28
@@ -474,7 +474,7 @@ execp_markup = 1
 execp_lclick_command = sh -c 'CUR=\$(xprop -root _NET_CURRENT_DESKTOP 2>/dev/null | awk -F"= " "{print \$2}" | tr -d " "); if [ "\$CUR" = "0" ]; then wmctrl -s 1 2>/dev/null || true; else wmctrl -s 0 2>/dev/null || true; fi'
 execp_font = Sans Bold 9
 execp_font_color = #e6eff2 100
-execp_padding = 4 2
+execp_padding = 5 2
 execp_background_id = 2
 execp_centered = 1
 
@@ -500,7 +500,7 @@ execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 1
-execp_lclick_command = pavucontrol 2>/dev/null || true
+execp_lclick_command = sh -c 'if command -v pavucontrol >/dev/null 2>&1; then exec pavucontrol; elif command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e alsamixer; fi'
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
 execp_padding = 6 2
@@ -591,4 +591,4 @@ killall -q conky 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada com formatação das áreas 1 e 2 e indicadores de rede/volume ajustados."
+echo "Configuração atualizada com refinamento de relevo e alinhamento das barras."
