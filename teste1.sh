@@ -24,14 +24,12 @@ elif [ -d "$HOME/Área de Trabalho" ]; then
 fi
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
-# 1. Instala apenas wmctrl se ainda não estiver instalado (sem baixar pacotes de rede)
 if ! dpkg -s wmctrl >/dev/null 2>&1; then
   echo "Instalando wmctrl..."
   sudo apt-get update -qq
   sudo apt-get install -y -qq wmctrl || true
 fi
 
-# 2. Gera papel de parede azul-petróleo escuro
 if python3 -c "import PIL" 2>/dev/null; then
   python3 - <<'PY'
 from PIL import Image, ImageDraw
@@ -54,7 +52,6 @@ elif command -v convert >/dev/null 2>&1; then
   convert -size 1920x1080 gradient:"#082631-#0f3c4b" "$WALLPAPER"
 fi
 
-# 3. Cria os 5 lançadores clicáveis da barra superior
 cat <<'EOF' > "$HOME/.local/share/applications/ob-aplicativos.desktop"
 [Desktop Entry]
 Type=Application
@@ -102,7 +99,6 @@ EOF
 
 chmod +x "$HOME/.local/share/applications/ob-"*.desktop
 
-# 4. Cria os 4 atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
 rm -f "$DESKTOP_DIR"/01-*.desktop "$DESKTOP_DIR"/02-*.desktop "$DESKTOP_DIR"/03-*.desktop "$DESKTOP_DIR"/04-*.desktop \
       "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop"
 
@@ -162,7 +158,6 @@ if command -v gio >/dev/null 2>&1; then
   done
 fi
 
-# 5. Configuração do pcmanfm
 cat <<'EOF' > "$HOME/.config/pcmanfm/default/pcmanfm.conf"
 [config]
 bm_open_method=0
@@ -202,7 +197,6 @@ x=24
 y=372
 EOF
 
-# 6. Garante 2 áreas de trabalho nomeadas "1" e "2" no Openbox rc.xml
 RC_XML="$HOME/.config/openbox/rc.xml"
 if [ ! -f "$RC_XML" ] && [ -f /etc/xdg/openbox/rc.xml ]; then
   cp /etc/xdg/openbox/rc.xml "$RC_XML"
@@ -251,14 +245,12 @@ tree.write(path, encoding="utf-8", xml_declaration=True)
 PY
 fi
 
-# 7. Preferência de tema escuro no GTK 3
 cat <<'EOF' > "$HOME/.config/gtk-3.0/settings.ini"
 [Settings]
 gtk-application-prefer-dark-theme=1
 gtk-font-name=Sans 9
 EOF
 
-# 8. Script de clique na barra superior
 cat <<'EOF' > "$HOME/.config/tint2/top-click.sh"
 #!/bin/sh
 X=""
@@ -305,7 +297,6 @@ fi
 EOF
 chmod +x "$HOME/.config/tint2/top-click.sh"
 
-# 9. Script da barra superior com CPU em tempo real
 cat <<'EOF' > "$HOME/.config/tint2/top-bar.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
@@ -372,7 +363,7 @@ printf "%s%s%s" "$LEFT" "$PAD" "$RIGHT"
 EOF
 chmod +x "$HOME/.config/tint2/top-bar.sh"
 
-# 10. Indicador de áreas de trabalho 1 e 2 em relevo para a barra inferior
+# Áreas de trabalho 1 e 2 com estilo discreto em relevo
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -384,48 +375,47 @@ if [ -z "$CUR" ]; then
 fi
 
 if [ "$CUR" = "1" ]; then
-  D1="<span background=\"#153b4a\" foreground=\"#c8dde5\">  1  </span>"
-  D2="<span background=\"#2c7894\" foreground=\"#ffffff\"><b>  2  </b></span>"
+  D1="<span foreground=\"#8faab5\"> 1 </span>"
+  D2="<span background=\"#1e4d60\" foreground=\"#ffffff\"><b> 2 </b></span>"
 else
-  D1="<span background=\"#2c7894\" foreground=\"#ffffff\"><b>  1  </b></span>"
-  D2="<span background=\"#153b4a\" foreground=\"#c8dde5\">  2  </span>"
+  D1="<span background=\"#1e4d60\" foreground=\"#ffffff\"><b> 1 </b></span>"
+  D2="<span foreground=\"#8faab5\"> 2 </span>"
 fi
 
-printf "%s %s" "$D1" "$D2"
+printf "%s|%s" "$D1" "$D2"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-workspaces.sh"
 
-# 11. Indicadores de volume e rede ao lado do relógio na barra inferior
+# Rede e volume limpos ao lado do horário (sem caracteres que geram quadrados)
 cat <<'EOF' > "$HOME/.config/tint2/bottom-right-status.sh"
 #!/bin/sh
-VOL="🔊"
+VOL="Vol: --"
 if command -v pactl >/dev/null 2>&1; then
   MUTE=$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | awk '{print $2}')
   V=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | awk -F'/' 'NR==1 {gsub(/ /,"",$2); print $2}')
   if [ "$MUTE" = "yes" ]; then
-    VOL="🔇"
+    VOL="Vol: Mudo"
   elif [ -n "$V" ]; then
-    VOL="🔊 ${V}"
+    VOL="Vol: ${V}"
   fi
 elif command -v amixer >/dev/null 2>&1; then
   V=$(amixer get Master 2>/dev/null | awk -F'[][]' '/%/ {print $2; exit}')
   if [ -n "$V" ]; then
-    VOL="🔊 ${V}"
+    VOL="Vol: ${V}"
   fi
 fi
 
 IFACE=$(ip -4 route show default 2>/dev/null | awk '/dev/ {print $5; exit}')
 if [ -n "$IFACE" ]; then
-  NET="🌐 ${IFACE}"
+  NET="Rede: ${IFACE}"
 else
-  NET="🌐 off"
+  NET="Rede: off"
 fi
 
-printf "%s   %s  " "$NET" "$VOL"
+printf "%s   |   %s   " "$NET" "$VOL"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-right-status.sh"
 
-# 12. Painel superior (tint2)
 cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
 rounded = 0
 border_width = 1
@@ -455,17 +445,16 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 13. Painel inferior (tint2): áreas 1 e 2 em relevo, tarefas compactas, rede/volume e relógio à direita
 cat <<EOF > "$HOME/.config/tint2/tint2-bottom.tint2rc"
 rounded = 0
 border_width = 1
 background_color = #0c222b 92
 border_color = #1e3e4b 80
 
-rounded = 3
+rounded = 2
 border_width = 1
-background_color = #184354 98
-border_color = #58a6c4 95
+background_color = #133442 95
+border_color = #367891 90
 
 panel_items = ETEC
 panel_size = 100% 28
@@ -485,7 +474,7 @@ execp_markup = 1
 execp_lclick_command = sh -c 'CUR=\$(xprop -root _NET_CURRENT_DESKTOP 2>/dev/null | awk -F"= " "{print \$2}" | tr -d " "); if [ "\$CUR" = "0" ]; then wmctrl -s 1 2>/dev/null || true; else wmctrl -s 0 2>/dev/null || true; fi'
 execp_font = Sans Bold 9
 execp_font_color = #e6eff2 100
-execp_padding = 6 2
+execp_padding = 4 2
 execp_background_id = 2
 execp_centered = 1
 
@@ -513,7 +502,7 @@ execp_continuous = 0
 execp_markup = 1
 execp_lclick_command = pavucontrol 2>/dev/null || true
 execp_font = Sans 9
-execp_font_color = #e6eff2 100
+execp_font_color = #dce7ec 100
 execp_padding = 6 2
 execp_background_id = 0
 execp_centered = 0
@@ -525,7 +514,6 @@ clock_padding = 10 2
 clock_background_id = 0
 EOF
 
-# 14. Conky lateral direito
 cat <<'EOF' > "$HOME/.config/conky/conky.conf"
 conky.config = {
     own_window = true,
@@ -570,7 +558,6 @@ ${hr 1}
 ]];
 EOF
 
-# 15. Autostart do Openbox (sem iniciar applets de bandeja duplicados)
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
@@ -604,4 +591,4 @@ killall -q conky 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada com áreas 1 e 2 em relevo e indicadores de rede/volume ao lado do horário."
+echo "Configuração atualizada com formatação das áreas 1 e 2 e indicadores de rede/volume ajustados."
