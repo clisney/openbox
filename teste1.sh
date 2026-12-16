@@ -10,7 +10,9 @@ mkdir -p "$HOME/.config/openbox" \
          "$HOME/.local/share/backgrounds"
 
 DOCS_DIR="$HOME/Documentos"
-[ -d "$HOME/Documents" ] && DOCS_DIR="$HOME/Documents"
+if [ -d "$HOME/Documents" ]; then
+  DOCS_DIR="$HOME/Documents"
+fi
 DOWN_DIR="$HOME/Downloads"
 WALLPAPER="$HOME/.local/share/backgrounds/openbox-petrol.png"
 
@@ -22,7 +24,6 @@ elif [ -d "$HOME/Área de Trabalho" ]; then
 fi
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
-# 1. Instala apenas pasystray e wmctrl se ainda não estiverem instalados (sem pacotes de rede)
 MISSING_PKGS=""
 for pkg in pasystray wmctrl; do
   if ! dpkg -s "$pkg" >/dev/null 2>&1; then
@@ -30,13 +31,12 @@ for pkg in pasystray wmctrl; do
   fi
 done
 if [ -n "$MISSING_PKGS" ]; then
-  echo "Instalando pacotes:$MISSING_PKGS"
+  echo "A instalar pacotes:$MISSING_PKGS"
   sudo apt-get update -qq
   # shellcheck disable=SC2086
   sudo apt-get install -y -qq $MISSING_PKGS || true
 fi
 
-# 2. Gera papel de parede azul-petróleo escuro
 if python3 -c "import PIL" 2>/dev/null; then
   python3 - <<'PY'
 from PIL import Image, ImageDraw
@@ -59,7 +59,6 @@ elif command -v convert >/dev/null 2>&1; then
   convert -size 1920x1080 gradient:"#082631-#0f3c4b" "$WALLPAPER"
 fi
 
-# 3. Cria os 5 lançadores clicáveis da barra superior
 cat <<'EOF' > "$HOME/.local/share/applications/ob-aplicativos.desktop"
 [Desktop Entry]
 Type=Application
@@ -107,7 +106,6 @@ EOF
 
 chmod +x "$HOME/.local/share/applications/ob-"*.desktop
 
-# 4. Cria os 4 atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
 rm -f "$DESKTOP_DIR"/01-*.desktop "$DESKTOP_DIR"/02-*.desktop "$DESKTOP_DIR"/03-*.desktop "$DESKTOP_DIR"/04-*.desktop \
       "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop"
 
@@ -164,10 +162,9 @@ chmod +x "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP
 if command -v gio >/dev/null 2>&1; then
   for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"; do
     gio set "$f" metadata::trusted true 2>/dev/null || true
-  fi
+  done
 fi
 
-# 5. Configuração do pcmanfm
 cat <<'EOF' > "$HOME/.config/pcmanfm/default/pcmanfm.conf"
 [config]
 bm_open_method=0
@@ -207,7 +204,6 @@ x=24
 y=372
 EOF
 
-# 6. Garante 2 áreas de trabalho nomeadas "1" e "2" no Openbox rc.xml
 RC_XML="$HOME/.config/openbox/rc.xml"
 if [ ! -f "$RC_XML" ] && [ -f /etc/xdg/openbox/rc.xml ]; then
   cp /etc/xdg/openbox/rc.xml "$RC_XML"
@@ -256,14 +252,12 @@ tree.write(path, encoding="utf-8", xml_declaration=True)
 PY
 fi
 
-# 7. Preferência de tema escuro no GTK 3
 cat <<'EOF' > "$HOME/.config/gtk-3.0/settings.ini"
 [Settings]
 gtk-application-prefer-dark-theme=1
 gtk-font-name=Sans 9
 EOF
 
-# 8. Script de clique na barra superior
 cat <<'EOF' > "$HOME/.config/tint2/top-click.sh"
 #!/bin/sh
 X=""
@@ -283,7 +277,9 @@ except Exception:
 PY
 )
 fi
-[ -z "$X" ] && X=0
+if [ -z "$X" ]; then
+  X=0
+fi
 
 if [ "$X" -lt 105 ]; then
   xfce4-appfinder 2>/dev/null || xfce4-terminal
@@ -308,7 +304,6 @@ fi
 EOF
 chmod +x "$HOME/.config/tint2/top-click.sh"
 
-# 9. Script da barra superior com CPU em tempo real
 cat <<'EOF' > "$HOME/.config/tint2/top-bar.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
@@ -332,8 +327,12 @@ else
 fi
 
 printf "%s %s\n" "$TOTAL" "$IDLE_ALL" > "$STATE_FILE"
-[ "$CPU" -lt 0 ] && CPU=0
-[ "$CPU" -gt 100 ] && CPU=100
+if [ "$CPU" -lt 0 ]; then
+  CPU=0
+fi
+if [ "$CPU" -gt 100 ]; then
+  CPU=100
+fi
 
 RAM_USED=$(awk '/^MemTotal:/ {t=$2} /^MemAvailable:/ {a=$2} END {if (t>0) printf "%.1f", (t-a)/1048576; else print "0.0"}' /proc/meminfo 2>/dev/null)
 RAM_TOT=$(awk '/^MemTotal:/ {if ($2>0) printf "%.1f", $2/1048576; else print "0.0"}' /proc/meminfo 2>/dev/null)
@@ -357,17 +356,20 @@ LEFT="  Aplicativos   |   Terminal   |   Navegador de Web   |   Arquivo   |   Ed
 RIGHT="CPU: ${CPU}%   |   RAM: ${RAM_USED} GiB / ${RAM_TOT} GiB (${RAM_PCT})   |   ${NET}   |   IP: ${IP}  "
 
 PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
-[ -z "$PX_W" ] && PX_W=1366
+if [ -z "$PX_W" ]; then
+  PX_W=1366
+fi
 APPROX_COLS=$(awk -v w="$PX_W" 'BEGIN {printf "%d", w / 7.2}')
 SPACES=$((APPROX_COLS - ${#LEFT} - ${#PLAIN_RIGHT}))
-[ "$SPACES" -lt 4 ] && SPACES=4
+if [ "$SPACES" -lt 4 ]; then
+  SPACES=4
+fi
 
 PAD=$(printf "%*s" "$SPACES" "")
 printf "%s%s%s" "$LEFT" "$PAD" "$RIGHT"
 EOF
 chmod +x "$HOME/.config/tint2/top-bar.sh"
 
-# 10. Painel superior (tint2)
 cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
 rounded = 0
 border_width = 1
@@ -397,7 +399,6 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 11. Painel inferior (tint2): áreas 1 e 2 em relevo (S), tarefas (T), bandeja à direita (I) e relógio (C)
 cat <<'EOF' > "$HOME/.config/tint2/tint2-bottom.tint2rc"
 rounded = 0
 border_width = 1
@@ -456,7 +457,6 @@ clock_padding = 10 2
 clock_background_id = 0
 EOF
 
-# 12. Conky lateral direito
 cat <<'EOF' > "$HOME/.config/conky/conky.conf"
 conky.config = {
     own_window = true,
@@ -501,7 +501,6 @@ ${hr 1}
 ]];
 EOF
 
-# 13. Autostart do Openbox (sem baixar pacotes de rede)
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
@@ -539,7 +538,6 @@ elif command -v volumeicon >/dev/null 2>&1; then
     (sleep 1.5 && volumeicon &)
 fi
 
-# Inicia applet de rede apenas se já estiver instalado localmente
 if command -v wicd-gtk >/dev/null 2>&1; then
     killall -q wicd-gtk 2>/dev/null || true
     (sleep 1.6 && wicd-gtk --tray &)
@@ -550,4 +548,4 @@ fi
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada com áreas de trabalho 1 e 2 em relevo e bandeja ajustada."
+echo "Configuração concluída sem erros de sintaxe."
