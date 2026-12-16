@@ -22,16 +22,17 @@ elif [ -d "$HOME/Área de Trabalho" ]; then
 fi
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
-# 1. Garante applets de bandeja (volume e rede) e wmctrl se não estiverem instalados
+# 1. Instala apenas pasystray e wmctrl se ainda não estiverem instalados (sem network-manager)
 MISSING_PKGS=""
-for pkg in pasystray network-manager-gnome wmctrl; do
+for pkg in pasystray wmctrl; do
   if ! dpkg -s "$pkg" >/dev/null 2>&1; then
     MISSING_PKGS="$MISSING_PKGS $pkg"
   fi
 done
 if [ -n "$MISSING_PKGS" ]; then
-  echo "Instalando pacotes de bandeja e áreas de trabalho:$MISSING_PKGS"
+  echo "Instalando pacotes:$MISSING_PKGS"
   sudo apt-get update -qq
+  # shellcheck disable=SC2086
   sudo apt-get install -y -qq $MISSING_PKGS || true
 fi
 
@@ -163,7 +164,7 @@ chmod +x "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP
 if command -v gio >/dev/null 2>&1; then
   for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"; do
     gio set "$f" metadata::trusted true 2>/dev/null || true
-  fi
+  done
 fi
 
 # 5. Configuração do pcmanfm
@@ -396,7 +397,7 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 11. Painel inferior (tint2): áreas 1 e 2 em relevo (S), tarefas (T), bandeja à direita (I) e relógio (C)
+# 11. Painel inferior (tint2)
 cat <<'EOF' > "$HOME/.config/tint2/tint2-bottom.tint2rc"
 rounded = 0
 border_width = 1
@@ -500,7 +501,7 @@ ${hr 1}
 ]];
 EOF
 
-# 13. Autostart do Openbox
+# 13. Autostart do Openbox (sem iniciar nm-applet)
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
@@ -537,12 +538,7 @@ elif command -v volumeicon >/dev/null 2>&1; then
     killall -q volumeicon 2>/dev/null || true
     (sleep 1.5 && volumeicon &)
 fi
-
-if command -v nm-applet >/dev/null 2>&1; then
-    killall -q nm-applet 2>/dev/null || true
-    (sleep 1.6 && nm-applet &)
-fi
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada com números de área de trabalho em relevo e bandeja à direita."
+echo "Configuração atualizada sem erro de sintaxe e sem baixar network-manager."
