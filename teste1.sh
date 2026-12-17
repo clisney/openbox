@@ -526,7 +526,7 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 11. Scripts da barra inferior com ícones de rede e volume
+# 11. Scripts da barra inferior com símbolos compatíveis com Sans
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -553,9 +553,9 @@ cat <<'EOF' > "$HOME/.config/tint2/bottom-net.sh"
 #!/bin/sh
 IFACE=$(ip -4 route show default 2>/dev/null | awk '/dev/ {print $5; exit}')
 if [ -n "$IFACE" ]; then
-  printf "<span foreground=\"#52b788\">🌐</span> Rede: %s   |" "$IFACE"
+  printf "<span foreground=\"#52b788\">⇄</span> Rede: %s   |" "$IFACE"
 else
-  printf "<span foreground=\"#e74c3c\">⛓</span> Rede: off   |"
+  printf "<span foreground=\"#e74c3c\">×</span> Rede: off   |"
 fi
 EOF
 chmod +x "$HOME/.config/tint2/bottom-net.sh"
@@ -563,24 +563,29 @@ chmod +x "$HOME/.config/tint2/bottom-net.sh"
 cat <<'EOF' > "$HOME/.config/tint2/bottom-vol.sh"
 #!/bin/sh
 VOL="Vol: --"
-ICON="🔈"
+SYM="♪"
+COL="#8ecae6"
 if command -v pactl >/dev/null 2>&1; then
   MUTE=$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | awk '{print $2}')
   V=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | awk -F'/' 'NR==1 {gsub(/[^0-9]/,"",$2); print $2}')
   if [ "$MUTE" = "yes" ]; then
     VOL="Vol: Mudo"
-    ICON="🔇"
+    SYM="×"
+    COL="#e74c3c"
   elif [ -n "$V" ]; then
     if [ "$V" -gt 100 ]; then
       V=100
     fi
     VOL="Vol: ${V}%"
     if [ "$V" -eq 0 ]; then
-      ICON="🔇"
+      SYM="×"
+      COL="#95a5a6"
     elif [ "$V" -lt 50 ]; then
-      ICON="🔉"
+      SYM="♪"
+      COL="#8ecae6"
     else
-      ICON="🔊"
+      SYM="♫"
+      COL="#2ecc71"
     fi
   fi
 elif command -v amixer >/dev/null 2>&1; then
@@ -591,15 +596,18 @@ elif command -v amixer >/dev/null 2>&1; then
     fi
     VOL="Vol: ${V}%"
     if [ "$V" -eq 0 ]; then
-      ICON="🔇"
+      SYM="×"
+      COL="#95a5a6"
     elif [ "$V" -lt 50 ]; then
-      ICON="🔉"
+      SYM="♪"
+      COL="#8ecae6"
     else
-      ICON="🔊"
+      SYM="♫"
+      COL="#2ecc71"
     fi
   fi
 fi
-printf "   <span foreground=\"#8ecae6\">%s</span> %s     " "$ICON" "$VOL"
+printf "   <span foreground=\"%s\"><b>%s</b></span> %s     " "$COL" "$SYM" "$VOL"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-vol.sh"
 
@@ -920,4 +928,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: ícones de rede e volume adicionados à barra inferior."
+echo "Configuração atualizada: símbolos de rede e volume aplicados na barra inferior."
