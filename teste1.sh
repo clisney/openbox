@@ -526,7 +526,130 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 11. Scripts da barra inferior com novos símbolos
+# 11. Controle de volume compacto apenas com slider de mouse
+cat <<'EOF' > "$HOME/.config/tint2/vol-slider.py"
+#!/usr/bin/env python3
+import shutil
+import subprocess
+import tkinter as tk
+
+
+def get_volume():
+    if shutil.which("pactl"):
+        try:
+            out = subprocess.check_output(
+                ["pactl", "get-sink-volume", "@DEFAULT_SINK@"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            )
+            for part in out.split("/"):
+                if "%" in part:
+                    digits = "".join(ch for ch in part if ch.isdigit())
+                    if digits:
+                        return min(100, max(0, int(digits)))
+        except Exception:
+            pass
+    if shutil.which("amixer"):
+        try:
+            out = subprocess.check_output(
+                ["amixer", "get", "Master"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            )
+            for line in out.splitlines():
+                if "%" in line:
+                    start = line.find("[")
+                    end = line.find("%", start)
+                    if start != -1 and end != -1:
+                        digits = "".join(ch for ch in line[start:end] if ch.isdigit())
+                        if digits:
+                            return min(100, max(0, int(digits)))
+        except Exception:
+            pass
+    return 50
+
+
+def set_volume(val):
+    val = min(100, max(0, int(float(val))))
+    if shutil.which("pactl"):
+        subprocess.run(
+            ["pactl", "set-sink-mute", "@DEFAULT_SINK@", "0"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        subprocess.run(
+            ["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{val}%"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    elif shutil.which("amixer"):
+        subprocess.run(
+            ["amixer", "-q", "set", "Master", "unmute", f"{val}%"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+
+
+def main():
+    root = tk.Tk()
+    root.title("Volume")
+    root.resizable(False, False)
+    root.attributes("-topmost", True)
+    root.configure(bg="#0c222b")
+
+    root.update_idletasks()
+    w, h = 250, 74
+    sw = root.winfo_screenwidth()
+    sh = root.winfo_screenheight()
+    x = max(8, sw - w - 16)
+    y = max(36, sh - h - 36)
+    root.geometry(f"{w}x{h}+{x}+{y}")
+
+    pct_var = tk.StringVar(value=f"{get_volume()}%")
+    lbl = tk.Label(
+        root,
+        textvariable=pct_var,
+        bg="#0c222b",
+        fg="#e6eff2",
+        font=("Sans", 10, "bold"),
+    )
+    lbl.pack(pady=(8, 0))
+
+    def on_change(val):
+        v = int(float(val))
+        pct_var.set(f"{v}%")
+        set_volume(v)
+
+    scale = tk.Scale(
+        root,
+        from_=0,
+        to=100,
+        orient=tk.HORIZONTAL,
+        length=215,
+        showvalue=False,
+        bg="#0c222b",
+        fg="#e6eff2",
+        troughcolor="#1e3e4b",
+        highlightthickness=0,
+        activebackground="#529db8",
+        command=on_change,
+    )
+    scale.set(get_volume())
+    scale.pack(pady=(2, 8))
+
+    root.bind("<Escape>", lambda _e: root.destroy())
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
+EOF
+chmod +x "$HOME/.config/tint2/vol-slider.py"
+
+# 12. Scripts da barra inferior
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -666,7 +789,7 @@ execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 1
-execp_lclick_command = sh -c 'if command -v nmtui >/dev/null 2>&1 && command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e nmtui; elif command -v nm-connection-editor >/dev/null 2>&1; then exec nm-connection-editor; elif command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e "sh -c '\''ip -br addr; echo ---; ip route; read -r _'\''"; fi'
+execp_lclick_command = sh -c 'if command -v nm-connection-editor >/dev/null 2>&1; then exec nm-connection-editor; elif command -v gnome-control-center >/dev/null 2>&1; then exec gnome-control-center network; elif command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e nmtui; fi'
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
 execp_padding = 4 2
@@ -681,7 +804,7 @@ execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 1
-execp_lclick_command = sh -c 'if command -v pavucontrol >/dev/null 2>&1; then exec pavucontrol; elif command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e alsamixer; fi'
+execp_lclick_command = python3 $HOME/.config/tint2/vol-slider.py
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
 execp_padding = 4 2
@@ -695,7 +818,7 @@ clock_padding = 12 2
 clock_background_id = 0
 EOF
 
-# 12. Observador de hover via libX11 (XQueryPointer) com gravação atômica e cursor dinâmico
+# 13. Observador de hover via libX11 (XQueryPointer) com gravação atômica e cursor dinâmico
 cat <<'EOF' > "$HOME/.config/tint2/top-hover-cursor.py"
 #!/usr/bin/env python3
 import ctypes
@@ -828,7 +951,7 @@ finally:
 EOF
 chmod +x "$HOME/.config/tint2/top-hover-cursor.py"
 
-# 13. Conky lateral direito
+# 14. Conky lateral direito
 cat <<'EOF' > "$HOME/.config/conky/conky.conf"
 conky.config = {
     own_window = true,
@@ -873,7 +996,7 @@ ${hr 1}
 ]];
 EOF
 
-# 14. Autostart do Openbox
+# 15. Autostart do Openbox
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 export DISPLAY="${DISPLAY:-:0}"
 
@@ -928,4 +1051,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: novos símbolos aplicados na barra inferior."
+echo "Configuração atualizada: rede abre configurações de rede e volume abre slider compacto."
