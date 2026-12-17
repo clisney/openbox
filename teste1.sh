@@ -66,17 +66,20 @@ fi
 
 # 2. Atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
 rm -f "$DESKTOP_DIR"/01-*.desktop "$DESKTOP_DIR"/02-*.desktop "$DESKTOP_DIR"/03-*.desktop "$DESKTOP_DIR"/04-*.desktop \
-      "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop"
+      "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop" \
+      "$DESKTOP_DIR/Home.desktop"
 
 cat <<EOF > "$DESKTOP_DIR/Home.desktop"
 [Desktop Entry]
 Version=1.0
 Type=Application
 Name=Home
+GenericName=Home
 Comment=Pasta pessoal
 Exec=pcmanfm "$HOME"
-Icon=folder
+Icon=user-home
 Terminal=false
+StartupNotify=false
 Categories=System;FileManager;
 EOF
 
@@ -85,10 +88,12 @@ cat <<EOF > "$DESKTOP_DIR/Documentos.desktop"
 Version=1.0
 Type=Application
 Name=Documentos
+GenericName=Documentos
 Comment=Documentos
 Exec=pcmanfm "$DOCS_DIR"
 Icon=folder-documents
 Terminal=false
+StartupNotify=false
 Categories=System;FileManager;
 EOF
 
@@ -97,10 +102,12 @@ cat <<EOF > "$DESKTOP_DIR/Downloads.desktop"
 Version=1.0
 Type=Application
 Name=Downloads
+GenericName=Downloads
 Comment=Downloads
 Exec=pcmanfm "$DOWN_DIR"
 Icon=folder-download
 Terminal=false
+StartupNotify=false
 Categories=System;FileManager;
 EOF
 
@@ -109,10 +116,12 @@ cat <<'EOF' > "$DESKTOP_DIR/Lixeira.desktop"
 Version=1.0
 Type=Application
 Name=Lixeira
+GenericName=Lixeira
 Comment=Lixeira
 Exec=pcmanfm trash:///
 Icon=user-trash
 Terminal=false
+StartupNotify=false
 Categories=System;FileManager;
 EOF
 
@@ -123,6 +132,8 @@ for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP
   fi
   touch "$f"
 done
+
+rm -rf "$HOME/.cache/pcmanfm" 2>/dev/null || true
 
 # 3. Configuração do pcmanfm
 cat <<'EOF' > "$HOME/.config/pcmanfm/default/pcmanfm.conf"
@@ -1051,7 +1062,7 @@ if __name__ == "__main__":
 EOF
 chmod +x "$HOME/.config/tint2/vol-slider.py"
 
-# 13. Scripts da barra inferior com os ícones da imagem anterior
+# 13. Scripts da barra inferior
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -1207,7 +1218,7 @@ execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 1
 execp_lclick_command = python3 $HOME/.config/tint2/vol-slider.py
-execp_font = Sans, Noto Color Emoji 9
+execp_font = Sans 9
 execp_font_color = #dce7ec 100
 execp_padding = 4 2
 execp_background_id = 0
@@ -1454,4 +1465,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: pacotes instalados e ícones da área de trabalho e barra corrigidos."
+echo "Configuração atualizada: ícone Home e formatação da barra corrigidos."
