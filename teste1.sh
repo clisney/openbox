@@ -1046,7 +1046,7 @@ if __name__ == "__main__":
 EOF
 chmod +x "$HOME/.config/tint2/vol-slider.py"
 
-# 13. Scripts da barra inferior (ícones e rótulo "Rede" sem interface)
+# 13. Scripts da barra inferior (símbolos sem caixas hexadecimais e rótulo "Rede" sem interface)
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -1073,9 +1073,9 @@ cat <<'EOF' > "$HOME/.config/tint2/bottom-net.sh"
 #!/bin/sh
 IFACE=$(ip -4 route show default 2>/dev/null | awk '/dev/ {print $5; exit}')
 if [ -n "$IFACE" ]; then
-  printf "  <span foreground=\"#e6eff2\">🖧</span> Rede   |"
+  printf "  <span foreground=\"#52b788\">◈</span> Rede   |"
 else
-  printf "  <span foreground=\"#9aaeb6\">🖧</span> Rede   |"
+  printf "  <span foreground=\"#9aaeb6\">◇</span> Rede   |"
 fi
 EOF
 chmod +x "$HOME/.config/tint2/bottom-net.sh"
@@ -1083,14 +1083,14 @@ chmod +x "$HOME/.config/tint2/bottom-net.sh"
 cat <<'EOF' > "$HOME/.config/tint2/bottom-vol.sh"
 #!/bin/sh
 VOL="Vol: --"
-ICON="🔊"
+SYM="▮"
 COL="#e6eff2"
 if command -v pactl >/dev/null 2>&1; then
   MUTE=$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | awk '{print $2}')
   V=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | awk -F'/' 'NR==1 {gsub(/[^0-9]/,"",$2); print $2}')
   if [ "$MUTE" = "yes" ]; then
     VOL="Vol: Mudo"
-    ICON="🔇"
+    SYM="■"
     COL="#9aaeb6"
   elif [ -n "$V" ]; then
     if [ "$V" -gt 100 ]; then
@@ -1098,13 +1098,13 @@ if command -v pactl >/dev/null 2>&1; then
     fi
     VOL="Vol: ${V}%"
     if [ "$V" -eq 0 ]; then
-      ICON="🔇"
+      SYM="■"
       COL="#9aaeb6"
     elif [ "$V" -lt 50 ]; then
-      ICON="🔉"
+      SYM="▮"
       COL="#e6eff2"
     else
-      ICON="🔊"
+      SYM="▮▮"
       COL="#e6eff2"
     fi
   fi
@@ -1116,18 +1116,18 @@ elif command -v amixer >/dev/null 2>&1; then
     fi
     VOL="Vol: ${V}%"
     if [ "$V" -eq 0 ]; then
-      ICON="🔇"
+      SYM="■"
       COL="#9aaeb6"
     elif [ "$V" -lt 50 ]; then
-      ICON="🔉"
+      SYM="▮"
       COL="#e6eff2"
     else
-      ICON="🔊"
+      SYM="▮▮"
       COL="#e6eff2"
     fi
   fi
 fi
-printf "   <span foreground=\"%s\">%s</span> %s     " "$COL" "$ICON" "$VOL"
+printf "   <span foreground=\"%s\"><b>%s</b></span> %s     " "$COL" "$SYM" "$VOL"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-vol.sh"
 
@@ -1448,4 +1448,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: rótulo de rede sem : ens33 e ícones de rede/volume ajustados."
+echo "Configuração atualizada: script completo corrigido."
