@@ -127,10 +127,6 @@ mkdir -p /home/clisney/arquivos/sistema/obconf
 sudo apt install --download-only obconf
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/obconf/
 
-mkdir -p /home/clisney/arquivos/sistema/network-manager
-sudo apt install --download-only network-manager
-sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/network-manager/
-
 mkdir -p /home/clisney/arquivos/sistema/pcmanfm
 sudo apt install --download-only pcmanfm
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/pcmanfm/
@@ -146,14 +142,6 @@ sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/wmctrl/
 mkdir -p /home/clisney/arquivos/sistema/fonts-noto-color-emoji
 sudo apt install --download-only fonts-noto-color-emoji
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/fonts-noto-color-emoji/
-
-mkdir -p /home/clisney/arquivos/sistema/adwaita-icon-theme
-sudo apt install --download-only adwaita-icon-theme
-sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/adwaita-icon-theme/
-
-mkdir -p /home/clisney/arquivos/sistema/papirus-icon-theme
-sudo apt install --download-only papirus-icon-theme
-sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/papirus-icon-theme/
 
 mkdir -p /home/clisney/arquivos/sistema/pulseaudio-utils
 sudo apt install --download-only pulseaudio-utils
@@ -207,14 +195,6 @@ mkdir -p /home/clisney/arquivos/sistema/pavucontrol
 sudo apt install --download-only pavucontrol
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/pavucontrol/
 
-mkdir -p /home/clisney/arquivos/sistema/gvfs
-sudo apt install --download-only gvfs
-sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/gvfs/
-
-mkdir -p /home/clisney/arquivos/sistema/gvfs-backends
-sudo apt install --download-only gvfs-backends
-sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/gvfs-backends/
-
 mkdir -p /home/clisney/arquivos/sistema/xfce4-terminal
 sudo apt install --download-only xfce4-terminal
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/xfce4-terminal/
@@ -230,10 +210,6 @@ sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/wine/
 mkdir -p /home/clisney/arquivos/sistema/zed
 sudo apt install --download-only zed
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/zed/
-
-mkdir -p /home/clisney/arquivos/sistema/conky-all
-sudo apt install --download-only conky-all
-sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/conky-all/
 
 mkdir -p /home/clisney/arquivos/sistema/mpv
 sudo apt install --download-only mpv
@@ -263,10 +239,6 @@ mkdir -p /home/clisney/arquivos/sistema/gnome-power-manager
 sudo apt install --download-only gnome-power-manager
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/gnome-power-manager/
 
-mkdir -p /home/clisney/arquivos/sistema/mousepad
-sudo apt install --download-only mousepad
-sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/mousepad/
-
 mkdir -p /home/clisney/arquivos/sistema/vim
 sudo apt install --download-only vim
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/vim/
@@ -278,10 +250,6 @@ sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/gedit/
 mkdir -p /home/clisney/arquivos/sistema/thunar
 sudo apt install --download-only thunar
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/thunar/
-
-mkdir -p /home/clisney/arquivos/sistema/pcmanfm
-sudo apt install --download-only pcmanfm
-sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/pcmanfm/
 
 mkdir -p /home/clisney/arquivos/sistema/nautilus
 sudo apt install --download-only nautilus
@@ -307,21 +275,9 @@ mkdir -p /home/clisney/arquivos/sistema/ly
 sudo apt install --download-only ly
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/ly/
 
-mkdir -p /home/clisney/arquivos/sistema/lightdm
-sudo apt install --download-only lightdm
-sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/lightdm/
-
-mkdir -p /home/clisney/arquivos/sistema/lightdm-gtk-greeter
-sudo apt install --download-only lightdm-gtk-greeter
-sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/lightdm-gtk-greeter/
-
 mkdir -p /home/clisney/arquivos/sistema/gdm3
 sudo apt install --download-only gdm3
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/gdm3/
-
-mkdir -p /home/clisney/arquivos/sistema/xorg
-sudo apt install --download-only xorg
-sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/xorg/
 
 mkdir -p /home/clisney/arquivos/sistema/xserver-xorg
 sudo apt install --download-only xserver-xorg
@@ -342,14 +298,6 @@ sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/gimp/
 mkdir -p /home/clisney/arquivos/sistema/alsa-utils
 sudo apt install --download-only alsa-utils
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/alsa-utils/
-
-mkdir -p /home/clisney/arquivos/sistema/pulseaudio
-sudo apt install --download-only pulseaudio
-sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/pulseaudio/
-
-mkdir -p /home/clisney/arquivos/sistema/pavucontrol
-sudo apt install --download-only pavucontrol
-sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/pavucontrol/
 
 mkdir -p /home/clisney/arquivos/sistema/open-vm-tools-desktop
 sudo apt install --download-only open-vm-tools-desktop
