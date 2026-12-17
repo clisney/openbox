@@ -526,17 +526,45 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 11. Controle de volume compacto apenas com slider de mouse
+# 11. Popup de volume minimalista sem borda de janela
 cat <<'EOF' > "$HOME/.config/tint2/vol-slider.py"
 #!/usr/bin/env python3
+import os
 import shutil
+import signal
 import subprocess
 import tkinter as tk
 
+PID_FILE = f"/tmp/tint2-vol-popup-{os.environ.get('USER', 'user')}.pid"
 
-def get_volume():
+
+def toggle_existing():
+    if os.path.exists(PID_FILE):
+        try:
+            with open(PID_FILE, "r", encoding="utf-8") as f:
+                old_pid = int(f.read().strip())
+            os.kill(old_pid, signal.SIGTERM)
+            os.remove(PID_FILE)
+            return True
+        except Exception:
+            try:
+                os.remove(PID_FILE)
+            except Exception:
+                pass
+    return False
+
+
+def get_state():
+    vol = 50
+    muted = False
     if shutil.which("pactl"):
         try:
+            m = subprocess.check_output(
+                ["pactl", "get-sink-mute", "@DEFAULT_SINK@"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            )
+            muted = "yes" in m.lower()
             out = subprocess.check_output(
                 ["pactl", "get-sink-volume", "@DEFAULT_SINK@"],
                 text=True,
@@ -546,16 +574,18 @@ def get_volume():
                 if "%" in part:
                     digits = "".join(ch for ch in part if ch.isdigit())
                     if digits:
-                        return min(100, max(0, int(digits)))
+                        vol = min(100, max(0, int(digits)))
+                        break
         except Exception:
             pass
-    if shutil.which("amixer"):
+    elif shutil.which("amixer"):
         try:
             out = subprocess.check_output(
                 ["amixer", "get", "Master"],
                 text=True,
                 stderr=subprocess.DEVNULL,
             )
+            muted = "[off]" in out.lower()
             for line in out.splitlines():
                 if "%" in line:
                     start = line.find("[")
@@ -563,14 +593,15 @@ def get_volume():
                     if start != -1 and end != -1:
                         digits = "".join(ch for ch in line[start:end] if ch.isdigit())
                         if digits:
-                            return min(100, max(0, int(digits)))
+                            vol = min(100, max(0, int(digits)))
+                            break
         except Exception:
             pass
-    return 50
+    return vol, muted
 
 
 def set_volume(val):
-    val = min(100, max(0, int(float(val))))
+    val = min(100, max(0, int(round(val))))
     if shutil.which("pactl"):
         subprocess.run(
             ["pactl", "set-sink-mute", "@DEFAULT_SINK@", "0"],
@@ -593,54 +624,135 @@ def set_volume(val):
         )
 
 
-def main():
-    root = tk.Tk()
-    root.title("Volume")
-    root.resizable(False, False)
-    root.attributes("-topmost", True)
-    root.configure(bg="#0c222b")
+def toggle_mute():
+    if shutil.which("pactl"):
+        subprocess.run(
+            ["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    elif shutil.which("amixer"):
+        subprocess.run(
+            ["amixer", "-q", "set", "Master", "toggle"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
 
-    root.update_idletasks()
-    w, h = 250, 74
+
+def main():
+    if toggle_existing():
+        return
+
+    with open(PID_FILE, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+
+    vol, muted = get_state()
+
+    root = tk.Tk()
+    root.overrideredirect(True)
+    root.attributes("-topmost", True)
+    bg = "#4b4b4b"
+    border = "#636363"
+    root.configure(bg=border)
+
+    w, h = 230, 34
     sw = root.winfo_screenwidth()
     sh = root.winfo_screenheight()
-    x = max(8, sw - w - 16)
+    x = max(8, sw - w - 12)
     y = max(36, sh - h - 36)
     root.geometry(f"{w}x{h}+{x}+{y}")
 
-    pct_var = tk.StringVar(value=f"{get_volume()}%")
-    lbl = tk.Label(
-        root,
-        textvariable=pct_var,
-        bg="#0c222b",
-        fg="#e6eff2",
-        font=("Sans", 10, "bold"),
-    )
-    lbl.pack(pady=(8, 0))
+    inner = tk.Frame(root, bg=bg)
+    inner.pack(fill="both", expand=True, padx=1, pady=1)
 
-    def on_change(val):
-        v = int(float(val))
-        pct_var.set(f"{v}%")
-        set_volume(v)
+    canvas = tk.Canvas(inner, bg=bg, highlightthickness=0, bd=0, height=32)
+    canvas.pack(fill="both", expand=True)
 
-    scale = tk.Scale(
-        root,
-        from_=0,
-        to=100,
-        orient=tk.HORIZONTAL,
-        length=215,
-        showvalue=False,
-        bg="#0c222b",
-        fg="#e6eff2",
-        troughcolor="#1e3e4b",
-        highlightthickness=0,
-        activebackground="#529db8",
-        command=on_change,
-    )
-    scale.set(get_volume())
-    scale.pack(pady=(2, 8))
+    pad_left = 34
+    pad_right = 14
+    bar_y = 16
+    bar_h = 5
+    knob_r = 7
+    bar_w = w - 2 - pad_left - pad_right
 
-    root.bind("<Escape>", lambda _e: root.destroy())
+    state = {"vol": vol, "muted": muted, "dragging": False}
+
+    def draw():
+        canvas.delete("all")
+        icon_col = "#b0b0b0" if state["muted"] or state["vol"] == 0 else "#f0f0f0"
+        canvas.create_rectangle(8, 12, 13, 20, fill=icon_col, outline="")
+        canvas.create_polygon(13, 12, 19, 7, 19, 25, 13, 20, fill=icon_col, outline="")
+        if state["muted"] or state["vol"] == 0:
+            canvas.create_line(21, 12, 27, 20, fill="#d9d9d9", width=2)
+            canvas.create_line(27, 12, 21, 20, fill="#d9d9d9", width=2)
+        else:
+            canvas.create_arc(17, 10, 24, 22, start=-55, extent=110, style="arc", outline=icon_col, width=1.8)
+            if state["vol"] >= 50:
+                canvas.create_arc(18, 7, 28, 25, start=-55, extent=110, style="arc", outline=icon_col, width=1.8)
+
+        x0 = pad_left
+        x1 = x0 + bar_w
+        canvas.create_line(x0, bar_y, x1, bar_y, fill="#353535", width=bar_h, capstyle="round")
+
+        ratio = 0 if state["muted"] else state["vol"] / 100.0
+        kx = x0 + ratio * bar_w
+        if ratio > 0:
+            canvas.create_line(x0, bar_y, kx, bar_y, fill="#dcdcdc", width=bar_h, capstyle="round")
+
+        canvas.create_oval(
+            kx - knob_r,
+            bar_y - knob_r,
+            kx + knob_r,
+            bar_y + knob_r,
+            fill="#f2f2f2",
+            outline="#383838",
+            width=1,
+        )
+
+    def update_from_x(mx):
+        ratio = min(1.0, max(0.0, (mx - pad_left) / float(bar_w)))
+        new_vol = int(round(ratio * 100))
+        state["vol"] = new_vol
+        state["muted"] = False
+        set_volume(new_vol)
+        draw()
+
+    def on_click(event):
+        if event.x < 30:
+            toggle_mute()
+            v, m = get_state()
+            state["vol"] = v
+            state["muted"] = m
+            draw()
+        else:
+            state["dragging"] = True
+            update_from_x(event.x)
+
+    def on_drag(event):
+        if state["dragging"]:
+            update_from_x(event.x)
+
+    def on_release(_event):
+        state["dragging"] = False
+
+    def cleanup():
+        try:
+            if os.path.exists(PID_FILE):
+                os.remove(PID_FILE)
+        except Exception:
+            pass
+        root.destroy()
+
+    canvas.bind("<Button-1>", on_click)
+    canvas.bind("<B1-Motion>", on_drag)
+    canvas.bind("<ButtonRelease-1>", on_release)
+    root.bind("<Escape>", lambda _e: cleanup())
+    root.bind("<FocusOut>", lambda _e: cleanup())
+
+    draw()
+    root.focus_force()
     root.mainloop()
 
 
@@ -1051,4 +1163,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: rede abre configurações de rede e volume abre slider compacto."
+echo "Configuração atualizada: popup minimalista de volume incluído no script."
