@@ -2,7 +2,7 @@
 set -euo pipefail
 
 mkdir -p "$HOME/.config/openbox" \
-         "$HOME/.config/tint2/icons" \
+         "$HOME/.config/tint2" \
          "$HOME/.config/conky" \
          "$HOME/.config/pcmanfm/default" \
          "$HOME/.config/gtk-3.0" \
@@ -60,53 +60,7 @@ elif command -v convert >/dev/null 2>&1; then
   convert -size 1920x1080 gradient:"#082631-#0f3c4b" "$WALLPAPER"
 fi
 
-# 2. Ícones pequenos (16x16) de rede e volume para a barra inferior
-if python3 -c "import PIL" 2>/dev/null; then
-  python3 - <<'PY'
-import os
-from PIL import Image, ImageDraw
-
-base = os.path.expanduser("~/.config/tint2/icons")
-os.makedirs(base, exist_ok=True)
-
-# Ícone de rede (dois nós ligados / rede)
-net_img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-d = ImageDraw.Draw(net_img)
-d.ellipse([1, 2, 6, 7], fill="#52b788")
-d.ellipse([9, 9, 14, 14], fill="#52b788")
-d.line([(6, 5), (11, 11)], fill="#8ecae6", width=2)
-d.line([(9, 3), (13, 3)], fill="#52b788", width=2)
-d.line([(3, 12), (7, 12)], fill="#52b788", width=2)
-net_img.save(os.path.join(base, "net-on.png"))
-
-net_off = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-doff = ImageDraw.Draw(net_off)
-doff.line([(3, 3), (13, 13)], fill="#e74c3c", width=2)
-doff.line([(13, 3), (3, 13)], fill="#e74c3c", width=2)
-net_off.save(os.path.join(base, "net-off.png"))
-
-# Ícone de alto-falante (volume)
-for name, bars, color in [
-    ("vol-mute.png", 0, "#e74c3c"),
-    ("vol-low.png", 1, "#8ecae6"),
-    ("vol-high.png", 2, "#2ecc71"),
-]:
-    v_img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
-    vd = ImageDraw.Draw(v_img)
-    vd.rectangle([2, 6, 5, 10], fill="#dce7ec")
-    vd.polygon([(5, 6), (9, 3), (9, 13), (5, 10)], fill="#dce7ec")
-    if bars >= 1:
-        vd.arc([8, 5, 12, 11], start=-55, end=55, fill=color, width=2)
-    if bars >= 2:
-        vd.arc([9, 3, 15, 13], start=-55, end=55, fill=color, width=2)
-    if bars == 0:
-        vd.line([(11, 5), (15, 11)], fill=color, width=2)
-        vd.line([(15, 5), (11, 11)], fill=color, width=2)
-    v_img.save(os.path.join(base, name))
-PY
-fi
-
-# 3. Atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
+# 2. Atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
 rm -f "$DESKTOP_DIR"/01-*.desktop "$DESKTOP_DIR"/02-*.desktop "$DESKTOP_DIR"/03-*.desktop "$DESKTOP_DIR"/04-*.desktop \
       "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop"
 
@@ -166,7 +120,7 @@ if command -v gio >/dev/null 2>&1; then
   done
 fi
 
-# 4. Configuração do pcmanfm
+# 3. Configuração do pcmanfm
 cat <<'EOF' > "$HOME/.config/pcmanfm/default/pcmanfm.conf"
 [config]
 bm_open_method=0
@@ -206,7 +160,7 @@ x=24
 y=372
 EOF
 
-# 5. Openbox rc.xml com 2 áreas de trabalho
+# 4. Openbox rc.xml com 2 áreas de trabalho
 RC_XML="$HOME/.config/openbox/rc.xml"
 if [ ! -f "$RC_XML" ] && [ -f /etc/xdg/openbox/rc.xml ]; then
   cp /etc/xdg/openbox/rc.xml "$RC_XML"
@@ -261,14 +215,14 @@ tree.write(path, encoding="utf-8", xml_declaration=True)
 PY
 fi
 
-# 6. Tema escuro GTK 3
+# 5. Tema escuro GTK 3
 cat <<'EOF' > "$HOME/.config/gtk-3.0/settings.ini"
 [Settings]
 gtk-application-prefer-dark-theme=1
 gtk-font-name=Sans 9
 EOF
 
-# 7. Rótulo dinâmico com efeito verde escuro (#0f4c2c) ao passar o rato
+# 6. Rótulo dinâmico com efeito verde escuro (#0f4c2c) ao passar o rato
 cat <<'EOF' > "$HOME/.config/tint2/top-label.sh"
 #!/bin/sh
 KEY="$1"
@@ -287,7 +241,7 @@ fi
 EOF
 chmod +x "$HOME/.config/tint2/top-label.sh"
 
-# 8. Helper para abrir o navegador predefinido do sistema
+# 7. Helper para abrir o navegador predefinido do sistema
 cat <<'EOF' > "$HOME/.config/tint2/open-default-browser.sh"
 #!/bin/sh
 if command -v xdg-settings >/dev/null 2>&1; then
@@ -320,7 +274,7 @@ done
 EOF
 chmod +x "$HOME/.config/tint2/open-default-browser.sh"
 
-# 9. Espaçador calibrado para ficar a ~8px da borda direita
+# 8. Espaçador calibrado para ficar a ~8px da borda direita
 cat <<'EOF' > "$HOME/.config/tint2/top-spacer.sh"
 #!/bin/sh
 PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
@@ -335,7 +289,7 @@ printf "%*s" "$SPACES" ""
 EOF
 chmod +x "$HOME/.config/tint2/top-spacer.sh"
 
-# 10. Métricas posicionadas a ~8px do canto superior direito
+# 9. Métricas posicionadas a ~8px do canto superior direito
 cat <<'EOF' > "$HOME/.config/tint2/top-metrics.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
@@ -387,7 +341,7 @@ printf "CPU: %s%% | RAM: %s GiB / %s GiB (%s) | %s | IP: %s " \
 EOF
 chmod +x "$HOME/.config/tint2/top-metrics.sh"
 
-# 11. Painel superior
+# 10. Painel superior
 cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
 rounded = 0
 border_width = 1
@@ -572,7 +526,7 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 12. Scripts da barra inferior com ícones PNG reais
+# 11. Scripts da barra inferior (rede e volume visíveis e estáveis)
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -595,66 +549,65 @@ printf "%s   %s" "$D1" "$D2"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-workspaces.sh"
 
-cat <<EOF > "$HOME/.config/tint2/bottom-net.sh"
+cat <<'EOF' > "$HOME/.config/tint2/bottom-net.sh"
 #!/bin/sh
-IFACE=\$(ip -4 route show default 2>/dev/null | awk '/dev/ {print \$5; exit}')
-if [ -n "\$IFACE" ]; then
-  if [ -f "$HOME/.config/tint2/icons/net-on.png" ]; then
-    printf "%s\n" "$HOME/.config/tint2/icons/net-on.png"
-  fi
-  printf "Rede: %s   |\n" "\$IFACE"
+IFACE=$(ip -4 route show default 2>/dev/null | awk '/dev/ {print $5; exit}')
+if [ -n "$IFACE" ]; then
+  printf "<span foreground=\"#52b788\">⇄</span> Rede: %s   |" "$IFACE"
 else
-  if [ -f "$HOME/.config/tint2/icons/net-off.png" ]; then
-    printf "%s\n" "$HOME/.config/tint2/icons/net-off.png"
-  fi
-  printf "Rede: off   |\n"
+  printf "<span foreground=\"#e74c3c\">×</span> Rede: off   |"
 fi
 EOF
 chmod +x "$HOME/.config/tint2/bottom-net.sh"
 
-cat <<EOF > "$HOME/.config/tint2/bottom-vol.sh"
+cat <<'EOF' > "$HOME/.config/tint2/bottom-vol.sh"
 #!/bin/sh
 VOL="Vol: --"
-ICON="$HOME/.config/tint2/icons/vol-low.png"
+SYM="♪"
+COL="#8ecae6"
 if command -v pactl >/dev/null 2>&1; then
-  MUTE=\$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | awk '{print \$2}')
-  V=\$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | awk -F'/' 'NR==1 {gsub(/[^0-9]/,"",\$2); print \$2}')
-  if [ "\$MUTE" = "yes" ]; then
+  MUTE=$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | awk '{print $2}')
+  V=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | awk -F'/' 'NR==1 {gsub(/[^0-9]/,"",$2); print $2}')
+  if [ "$MUTE" = "yes" ]; then
     VOL="Vol: Mudo"
-    ICON="$HOME/.config/tint2/icons/vol-mute.png"
-  elif [ -n "\$V" ]; then
-    if [ "\$V" -gt 100 ]; then
+    SYM="×"
+    COL="#e74c3c"
+  elif [ -n "$V" ]; then
+    if [ "$V" -gt 100 ]; then
       V=100
     fi
-    VOL="Vol: \${V}%"
-    if [ "\$V" -eq 0 ]; then
-      ICON="$HOME/.config/tint2/icons/vol-mute.png"
-    elif [ "\$V" -lt 50 ]; then
-      ICON="$HOME/.config/tint2/icons/vol-low.png"
+    VOL="Vol: ${V}%"
+    if [ "$V" -eq 0 ]; then
+      SYM="×"
+      COL="#95a5a6"
+    elif [ "$V" -lt 50 ]; then
+      SYM="♪"
+      COL="#8ecae6"
     else
-      ICON="$HOME/.config/tint2/icons/vol-high.png"
+      SYM="♫"
+      COL="#2ecc71"
     fi
   fi
 elif command -v amixer >/dev/null 2>&1; then
-  V=\$(amixer get Master 2>/dev/null | awk -F'[][]' '/%/ {gsub(/[^0-9]/,"",\$2); print \$2; exit}')
-  if [ -n "\$V" ]; then
-    if [ "\$V" -gt 100 ]; then
+  V=$(amixer get Master 2>/dev/null | awk -F'[][]' '/%/ {gsub(/[^0-9]/,"",$2); print $2; exit}')
+  if [ -n "$V" ]; then
+    if [ "$V" -gt 100 ]; then
       V=100
     fi
-    VOL="Vol: \${V}%"
-    if [ "\$V" -eq 0 ]; then
-      ICON="$HOME/.config/tint2/icons/vol-mute.png"
-    elif [ "\$V" -lt 50 ]; then
-      ICON="$HOME/.config/tint2/icons/vol-low.png"
+    VOL="Vol: ${V}%"
+    if [ "$V" -eq 0 ]; then
+      SYM="×"
+      COL="#95a5a6"
+    elif [ "$V" -lt 50 ]; then
+      SYM="♪"
+      COL="#8ecae6"
     else
-      ICON="$HOME/.config/tint2/icons/vol-high.png"
+      SYM="♫"
+      COL="#2ecc71"
     fi
   fi
 fi
-if [ -f "\$ICON" ]; then
-  printf "%s\n" "\$ICON"
-fi
-printf "   %s     \n" "\$VOL"
+printf "   <span foreground=\"%s\"><b>%s</b></span> %s     " "$COL" "$SYM" "$VOL"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-vol.sh"
 
@@ -709,10 +662,10 @@ execp = new
 execp_name = bottom_net
 execp_command = $HOME/.config/tint2/bottom-net.sh
 execp_interval = 3
-execp_has_icon = 1
+execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
-execp_markup = 0
+execp_markup = 1
 execp_lclick_command = sh -c 'if command -v nm-connection-editor >/dev/null 2>&1; then exec nm-connection-editor; elif command -v nmtui >/dev/null 2>&1 && command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e nmtui; elif command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e "sh -c '\''ip -br addr; echo ---; ip route; read -r _'\''"; fi'
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
@@ -724,10 +677,10 @@ execp = new
 execp_name = bottom_vol
 execp_command = $HOME/.config/tint2/bottom-vol.sh
 execp_interval = 3
-execp_has_icon = 1
+execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
-execp_markup = 0
+execp_markup = 1
 execp_lclick_command = sh -c 'if command -v pavucontrol >/dev/null 2>&1; then exec pavucontrol; elif command -v xfce4-terminal >/dev/null 2>&1; then exec xfce4-terminal -e alsamixer; fi'
 execp_font = Sans 9
 execp_font_color = #dce7ec 100
@@ -742,7 +695,7 @@ clock_padding = 12 2
 clock_background_id = 0
 EOF
 
-# 13. Observador de hover via libX11 (XQueryPointer) com gravação atômica e cursor dinâmico
+# 12. Observador de hover via libX11 (XQueryPointer) com gravação atômica e cursor dinâmico
 cat <<'EOF' > "$HOME/.config/tint2/top-hover-cursor.py"
 #!/usr/bin/env python3
 import ctypes
@@ -875,7 +828,7 @@ finally:
 EOF
 chmod +x "$HOME/.config/tint2/top-hover-cursor.py"
 
-# 14. Conky lateral direito
+# 13. Conky lateral direito
 cat <<'EOF' > "$HOME/.config/conky/conky.conf"
 conky.config = {
     own_window = true,
@@ -920,7 +873,7 @@ ${hr 1}
 ]];
 EOF
 
-# 15. Autostart do Openbox
+# 14. Autostart do Openbox
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 export DISPLAY="${DISPLAY:-:0}"
 
@@ -975,4 +928,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: ícones gráficos de rede e volume aplicados na barra inferior."
+echo "Configuração atualizada: blocos de rede e volume restaurados com estabilidade na barra inferior."
