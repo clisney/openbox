@@ -25,7 +25,7 @@ fi
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
 MISSING_PKGS=""
-for pkg in wmctrl rofi; do
+for pkg in wmctrl rofi fonts-noto-color-emoji adwaita-icon-theme papirus-icon-theme pulseaudio-utils libglib2.0-bin; do
   if ! dpkg -s "$pkg" >/dev/null 2>&1; then
     MISSING_PKGS="$MISSING_PKGS $pkg"
   fi
@@ -35,6 +35,10 @@ if [ -n "$MISSING_PKGS" ]; then
   sudo apt-get update -qq
   # shellcheck disable=SC2086
   sudo apt-get install -y -qq $MISSING_PKGS || true
+fi
+
+if command -v fc-cache >/dev/null 2>&1; then
+  fc-cache -f >/dev/null 2>&1 || true
 fi
 
 # 1. Papel de parede azul-petróleo escuro
@@ -112,13 +116,13 @@ Terminal=false
 Categories=System;FileManager;
 EOF
 
-chmod +x "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"
-
-if command -v gio >/dev/null 2>&1; then
-  for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"; do
+for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"; do
+  chmod +x "$f"
+  if command -v gio >/dev/null 2>&1; then
     gio set "$f" metadata::trusted true 2>/dev/null || true
-  done
-fi
+  fi
+  touch "$f"
+done
 
 # 3. Configuração do pcmanfm
 cat <<'EOF' > "$HOME/.config/pcmanfm/default/pcmanfm.conf"
@@ -215,11 +219,12 @@ tree.write(path, encoding="utf-8", xml_declaration=True)
 PY
 fi
 
-# 5. Tema escuro GTK 3
+# 5. Tema escuro GTK 3 e tema de ícones
 cat <<'EOF' > "$HOME/.config/gtk-3.0/settings.ini"
 [Settings]
 gtk-application-prefer-dark-theme=1
 gtk-font-name=Sans 9
+gtk-icon-theme-name=Papirus-Dark
 EOF
 
 # 6. Rótulo dinâmico com efeito verde escuro (#0f4c2c) ao passar o rato
@@ -1046,7 +1051,7 @@ if __name__ == "__main__":
 EOF
 chmod +x "$HOME/.config/tint2/vol-slider.py"
 
-# 13. Scripts da barra inferior com os ícones da imagem 02_3.png
+# 13. Scripts da barra inferior com os ícones da imagem anterior
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -1430,6 +1435,7 @@ for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP
     if command -v gio >/dev/null 2>&1; then
       gio set "$f" metadata::trusted true 2>/dev/null || true
     fi
+    touch "$f" 2>/dev/null || true
   fi
 done
 
@@ -1448,4 +1454,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: ícones de rede e volume iguais à imagem 02_3.png."
+echo "Configuração atualizada: pacotes instalados e ícones da área de trabalho e barra corrigidos."
