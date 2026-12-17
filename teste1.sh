@@ -1046,7 +1046,7 @@ if __name__ == "__main__":
 EOF
 chmod +x "$HOME/.config/tint2/vol-slider.py"
 
-# 13. Scripts da barra inferior com os ícones da imagem 02_2.png
+# 13. Scripts da barra inferior com os ícones da imagem 02_3.png
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -1448,4 +1448,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: ícones de rede e volume iguais à imagem 02_2.png."
+echo "Configuração atualizada: ícones de rede e volume iguais à imagem 02_3.png."
