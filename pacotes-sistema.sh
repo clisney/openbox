@@ -3,6 +3,10 @@
 sudo apt update
 
 
+mkdir -p /home/clisney/arquivos/sistema/thunar
+sudo apt install --download-only thunar thunar-volman
+sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/thunar/
+
 mkdir -p /home/clisney/arquivos/sistema/xz-utils
 sudo apt install --download-only xz-utils
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/xz-utils/
@@ -22,10 +26,6 @@ sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/gvfs-backen
 mkdir -p /home/clisney/arquivos/sistema/git
 sudo apt install --download-only git
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/git/
-
-mkdir -p /home/clisney/arquivos/sistema/wget
-sudo apt install --download-only wget
-sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/wget/
 
 mkdir -p /home/clisney/arquivos/sistema/sudo
 sudo apt install --download-only sudo
@@ -314,3 +314,7 @@ sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/driver-inte
 mkdir -p /home/clisney/arquivos/sistema/libreoffice
 sudo apt install --download-only --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress
 sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/libreoffice/
+
+mkdir -p /home/clisney/arquivos/sistema/wget
+sudo apt install --download-only wget
+sudo mv /var/cache/apt/archives/*.deb /home/clisney/arquivos/sistema/wget/
