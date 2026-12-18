@@ -316,7 +316,7 @@ done
 EOF
 chmod +x "$HOME/.config/tint2/open-default-browser.sh"
 
-# 7. Métricas compactas e responsivas (encurtam em telas estreitas para nunca cortar)
+# 7. Métricas compactas e responsivas
 cat <<'EOF' > "$HOME/.config/tint2/top-metrics.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
@@ -370,48 +370,21 @@ fi
 EOF
 chmod +x "$HOME/.config/tint2/top-metrics.sh"
 
-# 8. Espaçador adaptativo calculado pela largura real da tela e do texto de métricas
-cat <<'EOF' > "$HOME/.config/tint2/top-spacer.sh"
-#!/bin/sh
-GEOM=$("$HOME/.config/tint2/screen-geom.sh" 2>/dev/null || echo "1366 768")
-PX_W=${GEOM%% *}
-
-MENU_W=468
-if [ "$PX_W" -lt 1024 ]; then
-  METRICS_W=175
-elif [ "$PX_W" -lt 1280 ]; then
-  METRICS_W=255
-else
-  METRICS_W=415
-fi
-
-MARGIN_R=12
-AVAIL=$((PX_W - MENU_W - METRICS_W - MARGIN_R))
-if [ "$AVAIL" -lt 24 ]; then
-  AVAIL=24
-fi
-
-SPACES=$((AVAIL / 6))
-[ "$SPACES" -lt 3 ] && SPACES=3
-printf "%*s" "$SPACES" ""
-EOF
-chmod +x "$HOME/.config/tint2/top-spacer.sh"
-
-# 9. Painel superior (com fallback de fonte compacta em telas pequenas)
+# 8. Painéis superiores divididos: menus à esquerda e métricas encostadas à direita
 TOP_FONT="Sans 9"
 if [ "$SCR_W" -lt 1152 ]; then
   TOP_FONT="Sans 8"
 fi
 
-cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
+cat <<EOF > "$HOME/.config/tint2/tint2-top-left.tint2rc"
 rounded = 0
 border_width = 1
 background_color = #0c222b 92
 border_color = #1e3e4b 80
 
-panel_items = EEEEEEEEEEE
-panel_size = 100% 30
-panel_position = top center horizontal
+panel_items = EEEEEEEEE
+panel_size = 55% 30
+panel_position = top left horizontal
 panel_layer = bottom
 panel_background_id = 1
 font_shadow = 0
@@ -555,23 +528,21 @@ execp_font_color = #dce7ec 100
 execp_padding = 2 0
 execp_background_id = 0
 execp_centered = 0
+EOF
 
-# 10: Espaçador adaptativo
-execp = new
-execp_name = top_spacer
-execp_command = $HOME/.config/tint2/top-spacer.sh
-execp_interval = 5
-execp_has_icon = 0
-execp_cache_icon = 0
-execp_continuous = 0
-execp_markup = 0
-execp_font = $TOP_FONT
-execp_font_color = #dce7ec 100
-execp_padding = 0 0
-execp_background_id = 0
-execp_centered = 0
+cat <<EOF > "$HOME/.config/tint2/tint2-top-right.tint2rc"
+rounded = 0
+border_width = 1
+background_color = #0c222b 92
+border_color = #1e3e4b 80
 
-# 11: Métricas
+panel_items = E
+panel_size = 45% 30
+panel_position = top right horizontal
+panel_layer = bottom
+panel_background_id = 1
+font_shadow = 0
+
 execp = new
 execp_name = top_metrics
 execp_command = $HOME/.config/tint2/top-metrics.sh
@@ -582,12 +553,12 @@ execp_continuous = 0
 execp_markup = 1
 execp_font = $TOP_FONT
 execp_font_color = #dce7ec 100
-execp_padding = 2 0
+execp_padding = 8 0
 execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 10. Popup de rede sem fio (posicionado dinamicamente em relação à tela)
+# 9. Popup de rede sem fio
 cat <<'EOF' > "$HOME/.config/tint2/net-popup.py"
 #!/usr/bin/env python3
 import os
@@ -873,7 +844,7 @@ if __name__ == "__main__":
 EOF
 chmod +x "$HOME/.config/tint2/net-popup.py"
 
-# 11. Popup de volume minimalista sem borda de janela (responsivo)
+# 10. Popup de volume minimalista sem borda de janela (responsivo)
 cat <<'EOF' > "$HOME/.config/tint2/vol-slider.py"
 #!/usr/bin/env python3
 import os
@@ -1109,7 +1080,7 @@ if __name__ == "__main__":
 EOF
 chmod +x "$HOME/.config/tint2/vol-slider.py"
 
-# 12. Scripts da barra inferior
+# 11. Scripts da barra inferior
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -1277,7 +1248,7 @@ clock_padding = 12 2
 clock_background_id = 0
 EOF
 
-# 13. Observador de hover via libX11 (detecta a janela tint2-top dinamicamente)
+# 12. Observador de hover via libX11 (detecta a janela tint2-top-left dinamicamente)
 cat <<'EOF' > "$HOME/.config/tint2/top-hover-cursor.py"
 #!/usr/bin/env python3
 import ctypes
@@ -1428,7 +1399,7 @@ finally:
 EOF
 chmod +x "$HOME/.config/tint2/top-hover-cursor.py"
 
-# 14. Conky lateral direito (largura proporcional em telas menores)
+# 13. Conky lateral direito (largura proporcional em telas menores)
 CONKY_MIN_W=230
 CONKY_MAX_W=250
 CONKY_GAP_X=18
@@ -1482,7 +1453,7 @@ Máquina: \${nodename}
 ]];
 EOF
 
-# 15. Autostart do Openbox (Thunar como padrão + xfdesktop com Início, Lixeira e CD/DVD)
+# 14. Autostart do Openbox
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 export DISPLAY="${DISPLAY:-:0}"
 export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-XFCE}"
@@ -1531,11 +1502,12 @@ pkill -f top-hover-cursor.py 2>/dev/null || true
 rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 
 (sleep 0.6 && env DISPLAY="$DISPLAY" XDG_CURRENT_DESKTOP="XFCE" nohup xfdesktop >/tmp/xfdesktop.log 2>&1 &)
-(sleep 0.9 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc" &)
+(sleep 0.9 && tint2 -c "$HOME/.config/tint2/tint2-top-left.tint2rc" &)
+(sleep 1.0 && tint2 -c "$HOME/.config/tint2/tint2-top-right.tint2rc" &)
 (sleep 1.2 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc" &)
 (sleep 1.6 && conky -c "$HOME/.config/conky/conky.conf" &)
 (sleep 1.8 && DISPLAY="$DISPLAY" python3 "$HOME/.config/tint2/top-hover-cursor.py" &)
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração completa atualizada: layout adaptativo para qualquer tamanho de tela."
+echo "Configuração completa atualizada: menus à esquerda e métricas encostadas no canto superior direito."
