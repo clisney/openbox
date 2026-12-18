@@ -43,6 +43,34 @@ if command -v fc-cache >/dev/null 2>&1; then
   fc-cache -f >/dev/null 2>&1 || true
 fi
 
+#Esse codigo e do arquivo /home/$USER/.config/tint2/rofi-system-apps.sh
+cat <<'EOF' > "$HOME/.config/tint2/rofi-system-apps.sh"
+#!/bin/sh
+USER_NAME="${USER:-user}"
+TMP_ROOT="/tmp/rofi-sys-apps-${USER_NAME}"
+APP_DIR="${TMP_ROOT}/applications"
+
+rm -rf "$APP_DIR"
+mkdir -p "$APP_DIR"
+
+if [ -d /usr/share/applications ]; then
+  for f in /usr/share/applications/*.desktop; do
+    [ -e "$f" ] || continue
+    ln -sf "$f" "$APP_DIR/$(basename "$f")"
+  done
+fi
+
+if command -v rofi >/dev/null 2>&1; then
+  export XDG_DATA_DIRS="$TMP_ROOT"
+  exec rofi -show drun -modi drun,run
+elif command -v wofi >/dev/null 2>&1; then
+  exec wofi --show drun
+elif command -v xfce4-appfinder >/dev/null 2>&1; then
+  exec xfce4-appfinder
+fi
+EOF
+chmod +x "$HOME/.config/tint2/rofi-system-apps.sh"
+
 #Esse codigo e do arquivo /home/$USER/.config/tint2/screen-geom.sh
 cat <<'EOF' > "$HOME/.config/tint2/screen-geom.sh"
 #!/bin/sh
@@ -402,7 +430,7 @@ execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 1
-execp_lclick_command =
+execp_lclick_command = $HOME/.config/tint2/rofi-system-apps.sh
 execp_font = $TOP_FONT
 execp_font_color = #dce7ec 100
 execp_padding = 2 0
@@ -563,6 +591,823 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
+#Esse codigo e do arquivo /home/$USER/.config/tint2/popup-auto-close.py
+cat <<'EOF' > "$HOME/.config/tint2/popup-auto-close.py"
+#!/usr/bin/env python3
+import ctypes
+import os
+import threading
+import time
+
+
+def attach_outside_click_close(root, cleanup_fn, grace_sec=0.35):
+    stop_evt = threading.Event()
+    armed_at = time.monotonic() + grace_sec
+
+    def _watcher():
+        if not os.environ.get("DISPLAY"):
+            return
+        try:
+            lib = ctypes.CDLL("libX11.so.6")
+            lib.XOpenDisplay.argtypes = [ctypes.c_char_p]
+            lib.XOpenDisplay.restype = ctypes.c_void_p
+            lib.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+            lib.XDefaultRootWindow.restype = ctypes.c_ulong
+            lib.XQueryPointer.argtypes = [
+                ctypes.c_void_p,
+                ctypes.c_ulong,
+                ctypes.POINTER(ctypes.c_ulong),
+                ctypes.POINTER(ctypes.c_ulong),
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_int),
+                ctypes.POINTER(ctypes.c_uint),
+            ]
+            lib.XQueryPointer.restype = ctypes.c_int
+            lib.XCloseDisplay.argtypes = [ctypes.c_void_p]
+
+            dpy = lib.XOpenDisplay(os.environ["DISPLAY"].encode("utf-8"))
+            if not dpy:
+                return
+            root_win = lib.XDefaultRootWindow(dpy)
+            prev_down = False
+            try:
+                while not stop_evt.is_set():
+                    time.sleep(0.05)
+                    if time.monotonic() < armed_at:
+                        continue
+                    r_ret = ctypes.c_ulong()
+                    c_ret = ctypes.c_ulong()
+                    rx = ctypes.c_int()
+                    ry = ctypes.c_int()
+                    wx = ctypes.c_int()
+                    wy = ctypes.c_int()
+                    mask = ctypes.c_uint()
+                    ok = lib.XQueryPointer(
+                        dpy,
+                        root_win,
+                        ctypes.byref(r_ret),
+                        ctypes.byref(c_ret),
+                        ctypes.byref(rx),
+                        ctypes.byref(ry),
+                        ctypes.byref(wx),
+                        ctypes.byref(wy),
+                        ctypes.byref(mask),
+                    )
+                    if not ok:
+                        continue
+                    down = bool(mask.value & (256 | 512 | 1024))
+                    if down and not prev_down:
+                        try:
+                            px, py = int(rx.value), int(ry.value)
+                            x0 = root.winfo_rootx()
+                            y0 = root.winfo_rooty()
+                            x1 = x0 + root.winfo_width()
+                            y1 = y0 + root.winfo_height()
+                            if not (x0 <= px <= x1 and y0 <= py <= y1):
+                                root.after(0, cleanup_fn)
+                                break
+                        except Exception:
+                            break
+                    prev_down = down
+            finally:
+                lib.XCloseDisplay(dpy)
+        except Exception:
+            pass
+
+    t = threading.Thread(target=_watcher, daemon=True)
+    t.start()
+
+    def _on_destroy(event):
+        if event.widget is root:
+            stop_evt.set()
+
+    root.bind("<Destroy>", _on_destroy, add="+")
+EOF
+chmod +x "$HOME/.config/tint2/popup-auto-close.py"
+
+#Esse codigo e do arquivo /home/$USER/.config/tint2/net-popup.py
+cat <<'EOF' > "$HOME/.config/tint2/net-popup.py"
+#!/usr/bin/env python3
+import importlib.util
+import os
+import shutil
+import signal
+import subprocess
+import tkinter as tk
+from tkinter import simpledialog
+
+PID_FILE = f"/tmp/tint2-net-popup-{os.environ.get('USER', 'user')}.pid"
+
+
+def load_auto_close():
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "popup-auto-close.py")
+    spec = importlib.util.spec_from_file_location("popup_auto_close", p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.attach_outside_click_close
+
+
+def toggle_existing():
+    if os.path.exists(PID_FILE):
+        try:
+            with open(PID_FILE, "r", encoding="utf-8") as f:
+                old_pid = int(f.read().strip())
+            os.kill(old_pid, signal.SIGTERM)
+            os.remove(PID_FILE)
+            return True
+        except Exception:
+            try:
+                os.remove(PID_FILE)
+            except Exception:
+                pass
+    return False
+
+
+def run_cmd(args):
+    try:
+        return subprocess.check_output(args, text=True, stderr=subprocess.DEVNULL)
+    except Exception:
+        return ""
+
+
+def get_wifi_state():
+    wifi_enabled = True
+    out = run_cmd(["nmcli", "radio", "wifi"])
+    if out.strip().lower() == "disabled":
+        wifi_enabled = False
+
+    networks = []
+    if shutil.which("nmcli") and wifi_enabled:
+        raw = run_cmd(["nmcli", "-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "dev", "wifi", "list"])
+        seen = {}
+        for line in raw.splitlines():
+            parts = line.split(":")
+            if len(parts) < 3:
+                continue
+            in_use = parts[0].strip() == "*"
+            ssid = parts[1].strip()
+            if not ssid:
+                continue
+            sig_digits = "".join(ch for ch in parts[2] if ch.isdigit())
+            sig = int(sig_digits) if sig_digits else 0
+            sec = parts[3].strip() if len(parts) > 3 else ""
+            if ssid not in seen or in_use or sig > seen[ssid]["signal"]:
+                seen[ssid] = {"active": in_use, "ssid": ssid, "signal": sig, "sec": sec}
+        networks = sorted(seen.values(), key=lambda x: (not x["active"], -x["signal"], x["ssid"].lower()))
+    return wifi_enabled, networks[:6]
+
+
+def set_wifi_enabled(enabled):
+    if shutil.which("nmcli"):
+        subprocess.run(
+            ["nmcli", "radio", "wifi", "on" if enabled else "off"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+
+
+def rescan_wifi():
+    if shutil.which("nmcli"):
+        subprocess.run(
+            ["nmcli", "dev", "wifi", "rescan"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+
+
+def connect_wifi(root, ssid, sec):
+    if not shutil.which("nmcli"):
+        return
+    res = subprocess.run(
+        ["nmcli", "dev", "wifi", "connect", ssid],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if res.returncode != 0 and sec:
+        pwd = simpledialog.askstring("Senha Wi-Fi", f"Rede: {ssid}", show="*", parent=root)
+        if pwd:
+            subprocess.run(
+                ["nmcli", "dev", "wifi", "connect", ssid, "password", pwd],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+
+
+def open_settings(cleanup_fn):
+    cleanup_fn()
+    if shutil.which("nm-connection-editor"):
+        subprocess.Popen(["nm-connection-editor"], start_new_session=True)
+    elif shutil.which("gnome-control-center"):
+        subprocess.Popen(["gnome-control-center", "network"], start_new_session=True)
+    elif shutil.which("xfce4-terminal") and shutil.which("nmtui"):
+        subprocess.Popen(["xfce4-terminal", "-e", "nmtui"], start_new_session=True)
+
+
+def open_connections(cleanup_fn):
+    cleanup_fn()
+    if shutil.which("xfce4-terminal") and shutil.which("nmtui"):
+        subprocess.Popen(["xfce4-terminal", "-e", "nmtui"], start_new_session=True)
+    elif shutil.which("nm-connection-editor"):
+        subprocess.Popen(["nm-connection-editor"], start_new_session=True)
+
+
+def main():
+    if toggle_existing():
+        return
+
+    with open(PID_FILE, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+
+    root = tk.Tk()
+    root.overrideredirect(True)
+    root.attributes("-topmost", True)
+    bg = "#2b2b2b"
+    hover_bg = "#3a3a3a"
+    fg = "#e6e6e6"
+    muted_fg = "#a6a6a6"
+    border = "#454545"
+    accent = "#4a89dc"
+    root.configure(bg=border)
+
+    inner = tk.Frame(root, bg=bg)
+    inner.pack(fill="both", expand=True, padx=1, pady=1)
+
+    content = tk.Frame(inner, bg=bg)
+    content.pack(fill="both", expand=True, padx=4, pady=4)
+
+    closed = {"done": False}
+
+    def cleanup():
+        if closed["done"]:
+            return
+        closed["done"] = True
+        try:
+            if os.path.exists(PID_FILE):
+                os.remove(PID_FILE)
+        except Exception:
+            pass
+        try:
+            root.destroy()
+        except Exception:
+            pass
+
+    def make_row(parent, text_left, text_right="", active=False, command=None):
+        row = tk.Frame(parent, bg=bg, cursor="hand2" if command else "arrow")
+        row.pack(fill="x", pady=1)
+
+        prefix = "• " if active else "  "
+        lbl_l = tk.Label(
+            row,
+            text=f"{prefix}{text_left}",
+            bg=bg,
+            fg="#ffffff" if active else fg,
+            font=("Sans", 9, "bold" if active else "normal"),
+            anchor="w",
+        )
+        lbl_l.pack(side="left", padx=(4, 12), pady=3)
+
+        if text_right:
+            lbl_r = tk.Label(
+                row,
+                text=text_right,
+                bg=bg,
+                fg=muted_fg,
+                font=("Sans", 8),
+                anchor="e",
+            )
+            lbl_r.pack(side="right", padx=(4, 6), pady=3)
+        else:
+            lbl_r = None
+
+        widgets = [w for w in (row, lbl_l, lbl_r) if w is not None]
+
+        def on_enter(_e):
+            for w in widgets:
+                w.configure(bg=hover_bg)
+
+        def on_leave(_e):
+            for w in widgets:
+                w.configure(bg=bg)
+
+        def on_click(_e):
+            if command:
+                command()
+
+        for w in widgets:
+            w.bind("<Enter>", on_enter)
+            w.bind("<Leave>", on_leave)
+            if command:
+                w.bind("<Button-1>", on_click)
+        return row
+
+    def add_sep():
+        sep = tk.Frame(content, bg="#3c3c3c", height=1)
+        sep.pack(fill="x", padx=4, pady=3)
+
+    def rebuild():
+        for w in content.winfo_children():
+            w.destroy()
+
+        wifi_on, nets = get_wifi_state()
+
+        top_row = tk.Frame(content, bg=bg)
+        top_row.pack(fill="x", pady=(1, 3))
+
+        lbl_wifi = tk.Label(
+            top_row,
+            text="Sem fio",
+            bg=bg,
+            fg="#ffffff",
+            font=("Sans", 9, "bold"),
+        )
+        lbl_wifi.pack(side="left", padx=(6, 12), pady=2)
+
+        sw_canvas = tk.Canvas(top_row, width=36, height=18, bg=bg, highlightthickness=0, bd=0, cursor="hand2")
+        sw_canvas.pack(side="right", padx=(4, 6), pady=2)
+        sw_track = accent if wifi_on else "#555555"
+        sw_canvas.create_oval(0, 1, 16, 17, fill=sw_track, outline="")
+        sw_canvas.create_oval(20, 1, 36, 17, fill=sw_track, outline="")
+        sw_canvas.create_rectangle(8, 1, 28, 17, fill=sw_track, outline="")
+        kx = 27 if wifi_on else 9
+        sw_canvas.create_oval(kx - 6, 3, kx + 6, 15, fill="#f2f2f2", outline="")
+
+        def toggle_wifi(_e=None):
+            set_wifi_enabled(not wifi_on)
+            root.after(250, rebuild)
+
+        sw_canvas.bind("<Button-1>", toggle_wifi)
+
+        if wifi_on and nets:
+            for item in nets:
+                sig_str = f"{item['signal']}%"
+                make_row(
+                    content,
+                    item["ssid"],
+                    sig_str,
+                    active=item["active"],
+                    command=lambda s=item["ssid"], sc=item["sec"]: connect_wifi(root, s, sc),
+                )
+        elif wifi_on:
+            make_row(content, "Nenhuma rede encontrada", "")
+        else:
+            make_row(content, "Sem fio desligado", "")
+
+        add_sep()
+
+        def do_rescan():
+            rescan_wifi()
+            root.after(500, rebuild)
+
+        make_row(content, "Procurar novamente por redes sem fio", command=do_rescan)
+        make_row(content, "Configurações de rede", command=lambda: open_settings(cleanup))
+        make_row(content, "Conexões de rede", command=lambda: open_connections(cleanup))
+
+        root.update_idletasks()
+        sw = root.winfo_screenwidth()
+        sh = root.winfo_screenheight()
+        w = min(max(240, root.winfo_reqwidth()), max(220, sw - 16))
+        h = min(max(120, root.winfo_reqheight()), max(120, sh - 72))
+        offset_x = max(8, int(sw * 0.06))
+        x = max(8, sw - w - offset_x)
+        y = max(36, sh - h - 36)
+        root.geometry(f"{w}x{h}+{x}+{y}")
+
+    rebuild()
+    attach_auto_close = load_auto_close()
+    attach_auto_close(root, cleanup)
+    root.bind("<Escape>", lambda _e: cleanup())
+    root.bind("<FocusOut>", lambda _e: cleanup())
+    root.focus_force()
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
+EOF
+chmod +x "$HOME/.config/tint2/net-popup.py"
+
+#Esse codigo e do arquivo /home/$USER/.config/tint2/vol-slider.py
+cat <<'EOF' > "$HOME/.config/tint2/vol-slider.py"
+#!/usr/bin/env python3
+import importlib.util
+import os
+import shutil
+import signal
+import subprocess
+import tkinter as tk
+
+PID_FILE = f"/tmp/tint2-vol-popup-{os.environ.get('USER', 'user')}.pid"
+
+
+def load_auto_close():
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "popup-auto-close.py")
+    spec = importlib.util.spec_from_file_location("popup_auto_close", p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.attach_outside_click_close
+
+
+def toggle_existing():
+    if os.path.exists(PID_FILE):
+        try:
+            with open(PID_FILE, "r", encoding="utf-8") as f:
+                old_pid = int(f.read().strip())
+            os.kill(old_pid, signal.SIGTERM)
+            os.remove(PID_FILE)
+            return True
+        except Exception:
+            try:
+                os.remove(PID_FILE)
+            except Exception:
+                pass
+    return False
+
+
+def get_state():
+    vol = 50
+    muted = False
+    if shutil.which("pactl"):
+        try:
+            m = subprocess.check_output(
+                ["pactl", "get-sink-mute", "@DEFAULT_SINK@"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            )
+            muted = "yes" in m.lower()
+            out = subprocess.check_output(
+                ["pactl", "get-sink-volume", "@DEFAULT_SINK@"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            )
+            for part in out.split("/"):
+                if "%" in part:
+                    digits = "".join(ch for ch in part if ch.isdigit())
+                    if digits:
+                        vol = min(100, max(0, int(digits)))
+                        break
+        except Exception:
+            pass
+    elif shutil.which("amixer"):
+        try:
+            out = subprocess.check_output(
+                ["amixer", "get", "Master"],
+                text=True,
+                stderr=subprocess.DEVNULL,
+            )
+            muted = "[off]" in out.lower()
+            for line in out.splitlines():
+                if "%" in line:
+                    start = line.find("[")
+                    end = line.find("%", start)
+                    if start != -1 and end != -1:
+                        digits = "".join(ch for ch in line[start:end] if ch.isdigit())
+                        if digits:
+                            vol = min(100, max(0, int(digits)))
+                            break
+        except Exception:
+            pass
+    return vol, muted
+
+
+def set_volume(val):
+    val = min(100, max(0, int(round(val))))
+    if shutil.which("pactl"):
+        subprocess.run(
+            ["pactl", "set-sink-mute", "@DEFAULT_SINK@", "0"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        subprocess.run(
+            ["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{val}%"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    elif shutil.which("amixer"):
+        subprocess.run(
+            ["amixer", "-q", "set", "Master", "unmute", f"{val}%"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+
+
+def toggle_mute():
+    if shutil.which("pactl"):
+        subprocess.run(
+            ["pactl", "set-sink-mute", "@DEFAULT_SINK@", "toggle"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+    elif shutil.which("amixer"):
+        subprocess.run(
+            ["amixer", "-q", "set", "Master", "toggle"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+
+
+def main():
+    if toggle_existing():
+        return
+
+    with open(PID_FILE, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+
+    vol, muted = get_state()
+
+    root = tk.Tk()
+    root.overrideredirect(True)
+    root.attributes("-topmost", True)
+    bg = "#4b4b4b"
+    border = "#636363"
+    root.configure(bg=border)
+
+    sw = root.winfo_screenwidth()
+    sh = root.winfo_screenheight()
+    w = min(230, max(160, sw - 24))
+    h = 34
+    x = max(8, sw - w - 12)
+    y = max(36, sh - h - 36)
+    root.geometry(f"{w}x{h}+{x}+{y}")
+
+    inner = tk.Frame(root, bg=bg)
+    inner.pack(fill="both", expand=True, padx=1, pady=1)
+
+    canvas = tk.Canvas(inner, bg=bg, highlightthickness=0, bd=0, height=32)
+    canvas.pack(fill="both", expand=True)
+
+    pad_left = 34
+    pad_right = 14
+    bar_y = 16
+    bar_h = 5
+    knob_r = 7
+    bar_w = max(40, w - 2 - pad_left - pad_right)
+
+    state = {"vol": vol, "muted": muted, "dragging": False}
+
+    def draw():
+        canvas.delete("all")
+        icon_col = "#b0b0b0" if state["muted"] or state["vol"] == 0 else "#f0f0f0"
+        canvas.create_rectangle(8, 12, 13, 20, fill=icon_col, outline="")
+        canvas.create_polygon(13, 12, 19, 7, 19, 25, 13, 20, fill=icon_col, outline="")
+        if state["muted"] or state["vol"] == 0:
+            canvas.create_line(21, 12, 27, 20, fill="#d9d9d9", width=2)
+            canvas.create_line(27, 12, 21, 20, fill="#d9d9d9", width=2)
+        else:
+            canvas.create_arc(17, 10, 24, 22, start=-55, extent=110, style="arc", outline=icon_col, width=1.8)
+            if state["vol"] >= 50:
+                canvas.create_arc(18, 7, 28, 25, start=-55, extent=110, style="arc", outline=icon_col, width=1.8)
+
+        x0 = pad_left
+        x1 = x0 + bar_w
+        canvas.create_line(x0, bar_y, x1, bar_y, fill="#353535", width=bar_h, capstyle="round")
+
+        ratio = 0 if state["muted"] else state["vol"] / 100.0
+        kx = x0 + ratio * bar_w
+        if ratio > 0:
+            canvas.create_line(x0, bar_y, kx, bar_y, fill="#dcdcdc", width=bar_h, capstyle="round")
+
+        canvas.create_oval(
+            kx - knob_r,
+            bar_y - knob_r,
+            kx + knob_r,
+            bar_y + knob_r,
+            fill="#f2f2f2",
+            outline="#383838",
+            width=1,
+        )
+
+    def update_from_x(mx):
+        ratio = min(1.0, max(0.0, (mx - pad_left) / float(bar_w)))
+        new_vol = int(round(ratio * 100))
+        state["vol"] = new_vol
+        state["muted"] = False
+        set_volume(new_vol)
+        draw()
+
+    def on_click(event):
+        if event.x < 30:
+            toggle_mute()
+            v, m = get_state()
+            state["vol"] = v
+            state["muted"] = m
+            draw()
+        else:
+            state["dragging"] = True
+            update_from_x(event.x)
+
+    def on_drag(event):
+        if state["dragging"]:
+            update_from_x(event.x)
+
+    def on_release(_event):
+        state["dragging"] = False
+
+    closed = {"done": False}
+
+    def cleanup():
+        if closed["done"]:
+            return
+        closed["done"] = True
+        try:
+            if os.path.exists(PID_FILE):
+                os.remove(PID_FILE)
+        except Exception:
+            pass
+        try:
+            root.destroy()
+        except Exception:
+            pass
+
+    canvas.bind("<Button-1>", on_click)
+    canvas.bind("<B1-Motion>", on_drag)
+    canvas.bind("<ButtonRelease-1>", on_release)
+    attach_auto_close = load_auto_close()
+    attach_auto_close(root, cleanup)
+    root.bind("<Escape>", lambda _e: cleanup())
+    root.bind("<FocusOut>", lambda _e: cleanup())
+
+    draw()
+    root.focus_force()
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
+EOF
+chmod +x "$HOME/.config/tint2/vol-slider.py"
+
+#Esse codigo e do arquivo /home/$USER/.config/tint2/power-popup.py
+cat <<'EOF' > "$HOME/.config/tint2/power-popup.py"
+#!/usr/bin/env python3
+import importlib.util
+import os
+import shutil
+import signal
+import subprocess
+import tkinter as tk
+
+PID_FILE = f"/tmp/tint2-power-popup-{os.environ.get('USER', 'user')}.pid"
+
+
+def load_auto_close():
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "popup-auto-close.py")
+    spec = importlib.util.spec_from_file_location("popup_auto_close", p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.attach_outside_click_close
+
+
+def toggle_existing():
+    if os.path.exists(PID_FILE):
+        try:
+            with open(PID_FILE, "r", encoding="utf-8") as f:
+                old_pid = int(f.read().strip())
+            os.kill(old_pid, signal.SIGTERM)
+            os.remove(PID_FILE)
+            return True
+        except Exception:
+            try:
+                os.remove(PID_FILE)
+            except Exception:
+                pass
+    return False
+
+
+def run_action(action):
+    if action == "poweroff":
+        cmds = [
+            ["systemctl", "poweroff"],
+            ["loginctl", "poweroff"],
+            ["xfce4-session-logout", "--halt"],
+        ]
+    elif action == "reboot":
+        cmds = [
+            ["systemctl", "reboot"],
+            ["loginctl", "reboot"],
+            ["xfce4-session-logout", "--reboot"],
+        ]
+    else:
+        cmds = [
+            ["openbox", "--exit"],
+            ["xfce4-session-logout", "--logout"],
+            ["pkill", "-TERM", "-u", str(os.getuid()), "openbox"],
+        ]
+    for args in cmds:
+        if shutil.which(args[0]):
+            subprocess.Popen(args, start_new_session=True)
+            break
+
+
+def main():
+    if toggle_existing():
+        return
+
+    with open(PID_FILE, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+
+    root = tk.Tk()
+    root.overrideredirect(True)
+    root.attributes("-topmost", True)
+    bg = "#0c222b"
+    hover_bg = "#184657"
+    fg = "#e6eff2"
+    border = "#529db8"
+    root.configure(bg=border)
+
+    inner = tk.Frame(root, bg=bg)
+    inner.pack(fill="both", expand=True, padx=1, pady=1)
+
+    content = tk.Frame(inner, bg=bg)
+    content.pack(fill="both", expand=True, padx=4, pady=4)
+
+    closed = {"done": False}
+
+    def cleanup():
+        if closed["done"]:
+            return
+        closed["done"] = True
+        try:
+            if os.path.exists(PID_FILE):
+                os.remove(PID_FILE)
+        except Exception:
+            pass
+        try:
+            root.destroy()
+        except Exception:
+            pass
+
+    def trigger(action):
+        cleanup()
+        run_action(action)
+
+    options = [
+        ("Desligar", "poweroff", "#ff5252"),
+        ("Encerrar sessão", "logout", fg),
+        ("Reiniciar", "reboot", "#4fc3f7"),
+    ]
+
+    for label, action, color in options:
+        row = tk.Frame(content, bg=bg, cursor="hand2")
+        row.pack(fill="x", pady=1)
+        lbl = tk.Label(
+            row,
+            text=f"  {label}",
+            bg=bg,
+            fg=color,
+            font=("Sans", 9, "bold"),
+            anchor="w",
+        )
+        lbl.pack(fill="x", padx=6, pady=4)
+
+        def on_enter(_e, r=row, l=lbl):
+            r.configure(bg=hover_bg)
+            l.configure(bg=hover_bg)
+
+        def on_leave(_e, r=row, l=lbl):
+            r.configure(bg=bg)
+            l.configure(bg=bg)
+
+        def on_click(_e, act=action):
+            trigger(act)
+
+        for w in (row, lbl):
+            w.bind("<Enter>", on_enter)
+            w.bind("<Leave>", on_leave)
+            w.bind("<Button-1>", on_click)
+
+    root.update_idletasks()
+    sw = root.winfo_screenwidth()
+    sh = root.winfo_screenheight()
+    w = max(175, root.winfo_reqwidth())
+    h = max(92, root.winfo_reqheight())
+    x = 8
+    y = max(36, sh - h - 34)
+    root.geometry(f"{w}x{h}+{x}+{y}")
+
+    attach_auto_close = load_auto_close()
+    attach_auto_close(root, cleanup)
+    root.bind("<Escape>", lambda _e: cleanup())
+    root.bind("<FocusOut>", lambda _e: cleanup())
+    root.focus_force()
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
+EOF
+chmod +x "$HOME/.config/tint2/power-popup.py"
+
 #Esse codigo e do arquivo /home/$USER/.config/tint2/bottom-power.sh
 cat <<'EOF' > "$HOME/.config/tint2/bottom-power.sh"
 #!/bin/sh
@@ -685,7 +1530,7 @@ execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 1
-execp_lclick_command =
+execp_lclick_command = python3 $HOME/.config/tint2/power-popup.py
 execp_font = Sans Bold 11
 execp_font_color = #e53935 100
 execp_padding = 10 2
@@ -749,7 +1594,7 @@ execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 1
-execp_lclick_command =
+execp_lclick_command = python3 $HOME/.config/tint2/net-popup.py
 execp_font = Sans, Noto Color Emoji 9
 execp_font_color = #dce7ec 100
 execp_padding = 4 2
@@ -764,7 +1609,7 @@ execp_has_icon = 0
 execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 1
-execp_lclick_command =
+execp_lclick_command = python3 $HOME/.config/tint2/vol-slider.py
 execp_font = $BOT_FONT
 execp_font_color = #dce7ec 100
 execp_padding = 4 2
@@ -1041,4 +1886,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração completa atualizada: cliques em Aplicativos, Power, Rede e Volume sem ação."
+echo "Configuração completa atualizada: aplicativos, power, rede e volume ativos novamente."
