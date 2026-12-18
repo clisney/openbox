@@ -9,19 +9,21 @@ mkdir -p "$HOME/.config/openbox" \
          "$HOME/.local/share/applications" \
          "$HOME/.local/share/backgrounds"
 
-DOCS_DIR="$HOME/Documentos"
-if [ -d "$HOME/Documents" ]; then
+DOCS_DIR="$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DOCUMENTS || echo "$HOME/Documentos")"
+if [ ! -d "$DOCS_DIR" ] && [ -d "$HOME/Documents" ]; then
   DOCS_DIR="$HOME/Documents"
 fi
-DOWN_DIR="$HOME/Downloads"
+DOWN_DIR="$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DOWNLOAD || echo "$HOME/Downloads")"
 WALLPAPER="$HOME/.local/share/backgrounds/openbox-petrol.png"
 
-DESKTOP_DIR="$HOME/Desktop"
-if [ -d "$HOME/Área de trabalho" ]; then
-  DESKTOP_DIR="$HOME/Área de trabalho"
-elif [ -d "$HOME/Área de Trabalho" ]; then
-  DESKTOP_DIR="$HOME/Área de Trabalho"
-fi
+XDG_DESKTOP="$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DESKTOP || echo "$HOME/Desktop")"
+DESKTOP_DIRS=("$XDG_DESKTOP")
+for cand in "$HOME/Desktop" "$HOME/Área de trabalho" "$HOME/Área de Trabalho"; do
+  if [ -d "$cand" ] && [[ ! " ${DESKTOP_DIRS[*]} " =~ " $cand " ]]; then
+    DESKTOP_DIRS+=("$cand")
+  fi
+done
+DESKTOP_DIR="${DESKTOP_DIRS[0]}"
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
 MISSING_PKGS=""
@@ -123,11 +125,14 @@ elif command -v convert >/dev/null 2>&1; then
 fi
 
 # 2. Atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
-rm -f "$DESKTOP_DIR"/01-*.desktop "$DESKTOP_DIR"/02-*.desktop "$DESKTOP_DIR"/03-*.desktop "$DESKTOP_DIR"/04-*.desktop \
-      "$DESKTOP_DIR/home.desktop" "$DESKTOP_DIR/documentos.desktop" "$DESKTOP_DIR/downloads.desktop" "$DESKTOP_DIR/lixeira.desktop" \
-      "$DESKTOP_DIR/Home.desktop"
+write_desktop_icons() {
+  local dir="$1"
+  mkdir -p "$dir"
+  rm -f "$dir"/01-*.desktop "$dir"/02-*.desktop "$dir"/03-*.desktop "$dir"/04-*.desktop \
+        "$dir/home.desktop" "$dir/documentos.desktop" "$dir/downloads.desktop" "$dir/lixeira.desktop" \
+        "$dir/Home.desktop"
 
-cat <<EOF > "$DESKTOP_DIR/Home.desktop"
+  cat <<EOF > "$dir/Home.desktop"
 [Desktop Entry]
 Version=1.0
 Type=Application
@@ -141,7 +146,7 @@ StartupNotify=false
 Categories=System;FileManager;
 EOF
 
-cat <<EOF > "$DESKTOP_DIR/Documentos.desktop"
+  cat <<EOF > "$dir/Documentos.desktop"
 [Desktop Entry]
 Version=1.0
 Type=Application
@@ -155,7 +160,7 @@ StartupNotify=false
 Categories=System;FileManager;
 EOF
 
-cat <<EOF > "$DESKTOP_DIR/Downloads.desktop"
+  cat <<EOF > "$dir/Downloads.desktop"
 [Desktop Entry]
 Version=1.0
 Type=Application
@@ -169,7 +174,7 @@ StartupNotify=false
 Categories=System;FileManager;
 EOF
 
-cat <<EOF > "$DESKTOP_DIR/Lixeira.desktop"
+  cat <<EOF > "$dir/Lixeira.desktop"
 [Desktop Entry]
 Version=1.0
 Type=Application
@@ -183,12 +188,17 @@ StartupNotify=false
 Categories=System;FileManager;
 EOF
 
-for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"; do
-  chmod +x "$f"
-  if command -v gio >/dev/null 2>&1; then
-    gio set "$f" metadata::trusted true 2>/dev/null || true
-  fi
-  touch "$f"
+  for f in "$dir/Home.desktop" "$dir/Documentos.desktop" "$dir/Downloads.desktop" "$dir/Lixeira.desktop"; do
+    chmod +x "$f"
+    if command -v gio >/dev/null 2>&1; then
+      gio set "$f" metadata::trusted true 2>/dev/null || true
+    fi
+    touch "$f"
+  done
+}
+
+for d in "${DESKTOP_DIRS[@]}"; do
+  write_desktop_icons "$d"
 done
 
 rm -rf "$HOME/.cache/pcmanfm" 2>/dev/null || true
@@ -600,7 +610,7 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 11. Popup de rede sem fio no estilo da imagem
+# 11. Popup de rede sem fio
 cat <<'EOF' > "$HOME/.config/tint2/net-popup.py"
 #!/usr/bin/env python3
 import os
@@ -1289,7 +1299,7 @@ clock_padding = 12 2
 clock_background_id = 0
 EOF
 
-# 14. Observador de hover via libX11 (XQueryPointer) com gravação atômica e cursor dinâmico
+# 14. Observador de hover via libX11 (XQueryPointer)
 cat <<'EOF' > "$HOME/.config/tint2/top-hover-cursor.py"
 #!/usr/bin/env python3
 import ctypes
@@ -1491,31 +1501,30 @@ elif command -v xprop >/dev/null 2>&1; then
     xprop -root -f _NET_NUMBER_OF_DESKTOPS 32c -set _NET_NUMBER_OF_DESKTOPS 2 2>/dev/null || true
 fi
 
-DESKTOP_DIR="$HOME/Desktop"
-if [ -d "$HOME/Área de trabalho" ]; then
-  DESKTOP_DIR="$HOME/Área de trabalho"
-elif [ -d "$HOME/Área de Trabalho" ]; then
-  DESKTOP_DIR="$HOME/Área de Trabalho"
-fi
-
-for f in "$DESKTOP_DIR/Home.desktop" "$DESKTOP_DIR/Documentos.desktop" "$DESKTOP_DIR/Downloads.desktop" "$DESKTOP_DIR/Lixeira.desktop"; do
-  if [ -f "$f" ]; then
-    chmod +x "$f" 2>/dev/null || true
-    if command -v gio >/dev/null 2>&1; then
-      gio set "$f" metadata::trusted true 2>/dev/null || true
+XDG_DESKTOP="$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DESKTOP || echo "$HOME/Desktop")"
+for d in "$XDG_DESKTOP" "$HOME/Desktop" "$HOME/Área de trabalho" "$HOME/Área de Trabalho"; do
+  [ -d "$d" ] || continue
+  for f in "$d/Home.desktop" "$d/Documentos.desktop" "$d/Downloads.desktop" "$d/Lixeira.desktop"; do
+    if [ -f "$f" ]; then
+      chmod +x "$f" 2>/dev/null || true
+      if command -v gio >/dev/null 2>&1; then
+        gio set "$f" metadata::trusted true 2>/dev/null || true
+      fi
+      touch "$f" 2>/dev/null || true
     fi
-    touch "$f" 2>/dev/null || true
-  fi
+  done
 done
 
 killall -q pasystray volumeicon nm-applet 2>/dev/null || true
+pcmanfm --desktop-off 2>/dev/null || true
 pkill -9 -f pcmanfm 2>/dev/null || true
 pkill -9 -f tint2 2>/dev/null || true
 killall -q conky 2>/dev/null || true
 pkill -9 -f top-hover-cursor.py 2>/dev/null || true
+rm -rf "$HOME/.cache/pcmanfm" 2>/dev/null || true
 rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 
-(sleep 0.5 && pcmanfm --desktop &)
+(sleep 0.5 && nohup pcmanfm --desktop >/tmp/pcmanfm-desktop.log 2>&1 &)
 (sleep 0.8 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc" &)
 (sleep 1.2 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc" &)
 (sleep 1.6 && conky -c "$HOME/.config/conky/conky.conf" &)
@@ -1523,4 +1532,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: gerenciador de arquivos padrão configurado."
+echo "Configuração atualizada: ícones da área de trabalho espelhados e pcmanfm --desktop reiniciado limpo."
