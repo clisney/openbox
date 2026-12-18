@@ -299,19 +299,37 @@ EOF
 #Esse codigo e do arquivo /home/$USER/.config/tint2/top-label.sh
 cat <<'EOF' > "$HOME/.config/tint2/top-label.sh"
 #!/bin/sh
+# Modo continuo do tint2 (execp_continuous = 1): imprime uma linha somente quando o hover muda
 KEY="$1"
 TEXT="$2"
 STATE_FILE="/tmp/tint2-hover-${USER:-user}.state"
-ACTIVE=""
-if [ -f "$STATE_FILE" ]; then
-  ACTIVE=$(cat "$STATE_FILE" 2>/dev/null | tr -d '[:space:]' || true)
-fi
+LAST=""
 
-if [ "$ACTIVE" = "$KEY" ]; then
-  printf "<span background=\"#0f4c2c\" foreground=\"#e8f8ef\"><b> %s </b></span>" "$TEXT"
-else
-  printf " %s " "$TEXT"
-fi
+while :; do
+  ACTIVE=""
+  if [ -f "$STATE_FILE" ]; then
+    read -r ACTIVE < "$STATE_FILE" 2>/dev/null || true
+  fi
+
+  if [ "$ACTIVE" = "$KEY" ]; then
+    NOW="on"
+  else
+    NOW="off"
+  fi
+
+  if [ "$NOW" != "$LAST" ]; then
+    if [ "$NOW" = "on" ]; then
+      printf "<span background=\"#0f4c2c\" foreground=\"#e8f8ef\"><b> %s </b></span>\n" "$TEXT"
+    else
+      printf " %s \n" "$TEXT"
+    fi
+    LAST="$NOW"
+  fi
+
+  # encerra se o tint2 que iniciou este loop nao existir mais
+  kill -0 "$PPID" 2>/dev/null || exit 0
+  sleep 0.05
+done
 EOF
 chmod +x "$HOME/.config/tint2/top-label.sh"
 
@@ -425,10 +443,10 @@ font_shadow = 0
 execp = new
 execp_name = menu_apps
 execp_command = $HOME/.config/tint2/top-label.sh apps "Aplicativos"
-execp_interval = 0.06
+execp_interval = 1
 execp_has_icon = 0
 execp_cache_icon = 0
-execp_continuous = 0
+execp_continuous = 1
 execp_markup = 1
 execp_lclick_command = $HOME/.config/tint2/rofi-system-apps.sh
 execp_font = $TOP_FONT
@@ -456,10 +474,10 @@ execp_centered = 0
 execp = new
 execp_name = menu_term
 execp_command = $HOME/.config/tint2/top-label.sh term "Terminal"
-execp_interval = 0.06
+execp_interval = 1
 execp_has_icon = 0
 execp_cache_icon = 0
-execp_continuous = 0
+execp_continuous = 1
 execp_markup = 1
 execp_lclick_command = xfce4-terminal
 execp_font = $TOP_FONT
@@ -487,10 +505,10 @@ execp_centered = 0
 execp = new
 execp_name = menu_web
 execp_command = $HOME/.config/tint2/top-label.sh web "Navegador de Web"
-execp_interval = 0.06
+execp_interval = 1
 execp_has_icon = 0
 execp_cache_icon = 0
-execp_continuous = 0
+execp_continuous = 1
 execp_markup = 1
 execp_lclick_command = $HOME/.config/tint2/open-default-browser.sh
 execp_font = $TOP_FONT
@@ -518,10 +536,10 @@ execp_centered = 0
 execp = new
 execp_name = menu_file
 execp_command = $HOME/.config/tint2/top-label.sh file "Arquivo"
-execp_interval = 0.06
+execp_interval = 1
 execp_has_icon = 0
 execp_cache_icon = 0
-execp_continuous = 0
+execp_continuous = 1
 execp_markup = 1
 execp_lclick_command = $HOME/.config/tint2/open-default-file-manager.sh "$HOME"
 execp_font = $TOP_FONT
@@ -549,10 +567,10 @@ execp_centered = 0
 execp = new
 execp_name = menu_editor
 execp_command = $HOME/.config/tint2/top-label.sh editor "Editor de texto"
-execp_interval = 0.06
+execp_interval = 1
 execp_has_icon = 0
 execp_cache_icon = 0
-execp_continuous = 0
+execp_continuous = 1
 execp_markup = 1
 execp_lclick_command = mousepad
 execp_font = $TOP_FONT
@@ -2303,6 +2321,7 @@ xfdesktop --quit 2>/dev/null || true
 pcmanfm --desktop-off 2>/dev/null || true
 killall -q xfdesktop pcmanfm tint2 conky pasystray volumeicon nm-applet 2>/dev/null || true
 pkill -f top-hover-cursor.py 2>/dev/null || true
+pkill -f top-label.sh 2>/dev/null || true
 rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 
 (sleep 0.6 && env DISPLAY="$DISPLAY" XDG_CURRENT_DESKTOP="XFCE" nohup xfdesktop >/tmp/xfdesktop.log 2>&1 &)
