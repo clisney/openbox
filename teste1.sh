@@ -8,11 +8,9 @@ mkdir -p "$HOME/.config/openbox" \
          "$HOME/.config/gtk-3.0" \
          "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml" \
          "$HOME/.local/share/applications" \
-         "$HOME/.local/share/backgrounds" \
-         "$HOME/.local/share/icons"
+         "$HOME/.local/share/backgrounds"
 
 WALLPAPER="$HOME/.local/share/backgrounds/openbox-petrol.png"
-POWER_ICON="$HOME/.local/share/icons/openbox-power-red.png"
 
 XDG_DESKTOP="$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DESKTOP || echo "$HOME/Desktop")"
 DESKTOP_DIRS=("$XDG_DESKTOP")
@@ -25,7 +23,7 @@ DESKTOP_DIR="${DESKTOP_DIRS[0]}"
 mkdir -p "$DESKTOP_DIR"
 
 MISSING_PKGS=""
-for pkg in wmctrl rofi fonts-noto-color-emoji adwaita-icon-theme papirus-icon-theme pulseaudio-utils libglib2.0-bin xdg-utils thunar xfdesktop4 x11-xserver-utils; do
+for pkg in wmctrl rofi fonts-noto-color-emoji fonts-noto-core adwaita-icon-theme papirus-icon-theme pulseaudio-utils libglib2.0-bin xdg-utils thunar xfdesktop4 x11-xserver-utils; do
   if ! dpkg -s "$pkg" >/dev/null 2>&1; then
     MISSING_PKGS="$MISSING_PKGS $pkg"
   fi
@@ -43,51 +41,6 @@ fi
 
 if command -v fc-cache >/dev/null 2>&1; then
   fc-cache -f >/dev/null 2>&1 || true
-fi
-
-#Esse codigo e do arquivo /home/$USER/.local/share/icons/openbox-power-red.png
-if python3 -c "import PIL" 2>/dev/null; then
-  python3 - "$POWER_ICON" <<'PY'
-import sys
-from PIL import Image, ImageDraw
-
-out = sys.argv[1]
-size = 128
-img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-draw = ImageDraw.Draw(img)
-
-color = (229, 57, 53, 255)
-stroke = 13
-pad = 16
-
-draw.arc(
-    [pad, pad, size - pad, size - pad],
-    start=-58,
-    end=238,
-    fill=color,
-    width=stroke,
-)
-
-cx = size // 2
-draw.line(
-    [(cx, pad - 2), (cx, size // 2 + 4)],
-    fill=color,
-    width=stroke,
-)
-
-r = stroke // 2
-draw.ellipse([cx - r, pad - 2 - r, cx + r, pad - 2 + r], fill=color)
-draw.ellipse([cx - r, size // 2 + 4 - r, cx + r, size // 2 + 4 + r], fill=color)
-
-img = img.resize((24, 24), Image.Resampling.LANCZOS)
-img.save(out)
-PY
-elif command -v convert >/dev/null 2>&1; then
-  convert -size 24x24 xc:none \
-    -stroke "#e53935" -strokewidth 2.5 -fill none \
-    -draw "arc 3,3 21,21 302,238" \
-    -draw "line 12,2 12,12" \
-    "$POWER_ICON"
 fi
 
 #Esse codigo e do arquivo /home/$USER/.config/tint2/screen-geom.sh
@@ -1274,7 +1227,14 @@ chmod +x "$HOME/.config/tint2/power-popup.py"
 #Esse codigo e do arquivo /home/$USER/.config/tint2/bottom-power.sh
 cat <<'EOF' > "$HOME/.config/tint2/bottom-power.sh"
 #!/bin/sh
-printf "<span foreground=\"#e53935\"><b>⏻</b></span>"
+FONT_FACE="Sans"
+if command -v fc-list >/dev/null 2>&1; then
+  FACE=$(fc-list :charset=23fb family 2>/dev/null | head -n 1 | cut -d',' -f1 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  if [ -n "$FACE" ]; then
+    FONT_FACE="$FACE"
+  fi
+fi
+printf "<span font_desc=\"%s Bold 12\" foreground=\"#e53935\">⏻</span>" "$FONT_FACE"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-power.sh"
 
@@ -1387,7 +1347,7 @@ execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 1
 execp_lclick_command = python3 $HOME/.config/tint2/power-popup.py
-execp_font = Sans, Noto Color Emoji Bold 11
+execp_font = Sans Bold 11
 execp_font_color = #e53935 100
 execp_padding = 10 2
 execp_background_id = 0
@@ -1742,4 +1702,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração completa atualizada: botão power vermelho reposto à esquerda de 1 e 2."
+echo "Configuração completa atualizada: ícone de power sem PNG."
