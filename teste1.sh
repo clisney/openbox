@@ -1695,4 +1695,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração completa atualizada: Power + 1/2 encostados no canto inferior esquerdo."
+echo "Configuração completa atualizada: Power à esquerda de 1 e 2 na barra inferior."
