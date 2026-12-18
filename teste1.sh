@@ -10,9 +10,9 @@ mkdir -p "$HOME/.config/openbox" \
          "$HOME/.local/share/backgrounds"
 
 DOCS_DIR="$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DOCUMENTS || echo "$HOME/Documentos")"
-if [ ! -d "$DOCS_DIR" ] && [ -d "$HOME/Documents" ]; then
-  DOCS_DIR="$HOME/Documents"
-fi
+[ -d "$DOCS_DIR" ] || DOCS_DIR="$HOME/Documents"
+[ -d "$DOCS_DIR" ] || DOCS_DIR="$HOME/Documentos"
+
 DOWN_DIR="$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DOWNLOAD || echo "$HOME/Downloads")"
 WALLPAPER="$HOME/.local/share/backgrounds/openbox-petrol.png"
 
@@ -27,7 +27,7 @@ DESKTOP_DIR="${DESKTOP_DIRS[0]}"
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
 MISSING_PKGS=""
-for pkg in wmctrl rofi fonts-noto-color-emoji adwaita-icon-theme papirus-icon-theme pulseaudio-utils libglib2.0-bin; do
+for pkg in wmctrl rofi fonts-noto-color-emoji adwaita-icon-theme papirus-icon-theme pulseaudio-utils libglib2.0-bin xdg-utils; do
   if ! dpkg -s "$pkg" >/dev/null 2>&1; then
     MISSING_PKGS="$MISSING_PKGS $pkg"
   fi
@@ -45,59 +45,71 @@ fi
 
 # Helper para abrir o gerenciador de arquivos padrão do sistema
 cat <<'EOF' > "$HOME/.config/tint2/open-default-file-manager.sh"
-#!/bin/sh
-TARGET="${1:-$HOME}"
+#!/usr/bin/env python3
+import os
+import shlex
+import shutil
+import subprocess
+import sys
 
-find_desktop() {
-  NAME="$1"
-  for d in \
-    "$HOME/.local/share/applications/$NAME" \
-    "/usr/share/applications/$NAME" \
-    "/usr/local/share/applications/$NAME"
-  do
-    if [ -f "$d" ]; then
-      printf "%s\n" "$d"
-      return 0
-    fi
-  done
-  return 1
-}
+target = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~")
 
-if command -v xdg-mime >/dev/null 2>&1; then
-  DEF_FM=$(xdg-mime query default inode/directory 2>/dev/null | tr -d '[:space:]' || true)
-  if [ -n "$DEF_FM" ]; then
-    DESKTOP_FILE=$(find_desktop "$DEF_FM" || true)
-    if [ -n "$DESKTOP_FILE" ]; then
-      CMD=$(awk -F= '/^Exec=/ {
-        sub(/^[^=]+=/, "");
-        gsub(/ %[fFuUdDnNickvm]/, "");
-        print;
-        exit
-      }' "$DESKTOP_FILE")
-      if [ -n "$CMD" ]; then
-        case "$CMD" in
-          *%*)
-            CMD=$(printf "%s" "$CMD" | sed "s|%[fFuUdDnNickvm]|\"$TARGET\"|g")
-            eval "exec $CMD"
-            ;;
-          *)
-            eval "exec $CMD \"\$TARGET\""
-            ;;
-        esac
-      fi
-    fi
-  fi
-fi
+def find_desktop(name: str):
+    dirs = [
+        os.path.expanduser("~/.local/share/applications"),
+        "/usr/local/share/applications",
+        "/usr/share/applications",
+    ]
+    for d in dirs:
+        p = os.path.join(d, name)
+        if os.path.isfile(p):
+            return p
+    return None
 
-if command -v xdg-open >/dev/null 2>&1; then
-  exec xdg-open "$TARGET"
-fi
+def parse_exec(desktop_path: str):
+    try:
+        with open(desktop_path, "r", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                if line.startswith("Exec="):
+                    cmd = line[5:].strip()
+                    tokens = shlex.split(cmd)
+                    cleaned = []
+                    replaced = False
+                    for t in tokens:
+                        if t in ("%f", "%F", "%u", "%U", "%d", "%D", "%n", "%N", "%i", "%c", "%k", "%v", "%m"):
+                            cleaned.append(target)
+                            replaced = True
+                        else:
+                            cleaned.append(t)
+                    if not replaced and cleaned:
+                        cleaned.append(target)
+                    return cleaned
+    except Exception:
+        pass
+    return None
 
-for fm in pcmanfm thunar nautilus dolphin nemo caja; do
-  if command -v "$fm" >/dev/null 2>&1; then
-    exec "$fm" "$TARGET"
-  fi
-done
+if shutil.which("xdg-mime"):
+    try:
+        res = subprocess.run(
+            ["xdg-mime", "query", "default", "inode/directory"],
+            capture_output=True, text=True, check=False
+        )
+        default_desktop = res.stdout.strip()
+        if default_desktop:
+            path = find_desktop(default_desktop)
+            if path:
+                argv = parse_exec(path)
+                if argv:
+                    os.execvp(argv[0], argv)
+    except Exception:
+        pass
+
+if shutil.which("xdg-open"):
+    os.execvp("xdg-open", ["xdg-open", target])
+
+for fm in ("pcmanfm", "thunar", "nautilus", "dolphin", "nemo", "caja"):
+    if shutil.which(fm):
+        os.execvp(fm, [fm, target])
 EOF
 chmod +x "$HOME/.config/tint2/open-default-file-manager.sh"
 
@@ -209,6 +221,7 @@ cat <<'EOF' > "$HOME/.config/pcmanfm/default/pcmanfm.conf"
 bm_open_method=0
 quick_exec=1
 show_internal_volumes=1
+desktop_manager=1
 EOF
 
 cat <<EOF > "$HOME/.config/pcmanfm/default/desktop-items-0.conf"
@@ -1480,6 +1493,7 @@ EOF
 # 16. Autostart do Openbox
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 export DISPLAY="${DISPLAY:-:0}"
+export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-OPENBOX}"
 
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
@@ -1515,21 +1529,18 @@ for d in "$XDG_DESKTOP" "$HOME/Desktop" "$HOME/Área de trabalho" "$HOME/Área d
   done
 done
 
-killall -q pasystray volumeicon nm-applet 2>/dev/null || true
 pcmanfm --desktop-off 2>/dev/null || true
-pkill -9 -f pcmanfm 2>/dev/null || true
-pkill -9 -f tint2 2>/dev/null || true
-killall -q conky 2>/dev/null || true
-pkill -9 -f top-hover-cursor.py 2>/dev/null || true
+killall -q pcmanfm tint2 conky pasystray volumeicon nm-applet 2>/dev/null || true
+pkill -f top-hover-cursor.py 2>/dev/null || true
 rm -rf "$HOME/.cache/pcmanfm" 2>/dev/null || true
 rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 
-(sleep 0.5 && nohup pcmanfm --desktop >/tmp/pcmanfm-desktop.log 2>&1 &)
-(sleep 0.8 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc" &)
+(sleep 0.6 && env DISPLAY="$DISPLAY" nohup pcmanfm --desktop >/tmp/pcmanfm-desktop.log 2>&1 &)
+(sleep 0.9 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc" &)
 (sleep 1.2 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc" &)
 (sleep 1.6 && conky -c "$HOME/.config/conky/conky.conf" &)
-(sleep 1.8 && DISPLAY="${DISPLAY:-:0}" python3 "$HOME/.config/tint2/top-hover-cursor.py" &)
+(sleep 1.8 && DISPLAY="$DISPLAY" python3 "$HOME/.config/tint2/top-hover-cursor.py" &)
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração atualizada: ícones da área de trabalho espelhados e pcmanfm --desktop reiniciado limpo."
+echo "Configuração completa atualizada: gerenciador de arquivos padrão e ícones da área de trabalho prontos."
