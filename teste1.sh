@@ -5,14 +5,10 @@ mkdir -p "$HOME/.config/openbox" \
          "$HOME/.config/tint2" \
          "$HOME/.config/conky" \
          "$HOME/.config/gtk-3.0" \
+         "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml" \
          "$HOME/.local/share/applications" \
          "$HOME/.local/share/backgrounds"
 
-DOCS_DIR="$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DOCUMENTS || echo "$HOME/Documentos")"
-[ -d "$DOCS_DIR" ] || DOCS_DIR="$HOME/Documents"
-[ -d "$DOCS_DIR" ] || DOCS_DIR="$HOME/Documentos"
-
-DOWN_DIR="$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DOWNLOAD || echo "$HOME/Downloads")"
 WALLPAPER="$HOME/.local/share/backgrounds/openbox-petrol.png"
 
 XDG_DESKTOP="$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DESKTOP || echo "$HOME/Desktop")"
@@ -23,7 +19,7 @@ for cand in "$HOME/Desktop" "$HOME/Área de trabalho" "$HOME/Área de Trabalho";
   fi
 done
 DESKTOP_DIR="${DESKTOP_DIRS[0]}"
-mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
+mkdir -p "$DESKTOP_DIR"
 
 MISSING_PKGS=""
 for pkg in wmctrl rofi fonts-noto-color-emoji adwaita-icon-theme papirus-icon-theme pulseaudio-utils libglib2.0-bin xdg-utils thunar xfdesktop4; do
@@ -139,78 +135,33 @@ elif command -v convert >/dev/null 2>&1; then
   convert -size 1920x1080 gradient:"#082631-#0f3c4b" "$WALLPAPER"
 fi
 
-# 2. Atalhos na área de trabalho (Home, Documentos, Downloads, Lixeira)
-write_desktop_icons() {
-  local dir="$1"
-  mkdir -p "$dir"
-  rm -f "$dir"/01-*.desktop "$dir"/02-*.desktop "$dir"/03-*.desktop "$dir"/04-*.desktop \
-        "$dir/home.desktop" "$dir/documentos.desktop" "$dir/downloads.desktop" "$dir/lixeira.desktop" \
-        "$dir/Home.desktop"
-
-  cat <<EOF > "$dir/Home.desktop"
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=Home
-Comment=Pasta pessoal
-Exec=$HOME/.config/tint2/open-default-file-manager.sh "$HOME"
-Icon=user-home
-Terminal=false
-StartupNotify=false
-Categories=System;FileManager;
-EOF
-
-  cat <<EOF > "$dir/Documentos.desktop"
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=Documentos
-Comment=Documentos
-Exec=$HOME/.config/tint2/open-default-file-manager.sh "$DOCS_DIR"
-Icon=folder-documents
-Terminal=false
-StartupNotify=false
-Categories=System;FileManager;
-EOF
-
-  cat <<EOF > "$dir/Downloads.desktop"
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=Downloads
-Comment=Downloads
-Exec=$HOME/.config/tint2/open-default-file-manager.sh "$DOWN_DIR"
-Icon=folder-download
-Terminal=false
-StartupNotify=false
-Categories=System;FileManager;
-EOF
-
-  cat <<EOF > "$dir/Lixeira.desktop"
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=Lixeira
-Comment=Lixeira
-Exec=$HOME/.config/tint2/open-default-file-manager.sh "trash:///"
-Icon=user-trash
-Terminal=false
-StartupNotify=false
-Categories=System;FileManager;
-EOF
-
-  for f in "$dir/Home.desktop" "$dir/Documentos.desktop" "$dir/Downloads.desktop" "$dir/Lixeira.desktop"; do
-    chmod +x "$f"
-    if command -v gio >/dev/null 2>&1; then
-      gio set "$f" metadata::trusted true 2>/dev/null || true
-    fi
-    touch "$f"
-  done
-}
-
+# 2. Limpar .desktop duplicados e configurar xfdesktop para exibir apenas Início, Lixeira e CD/DVD (dispositivos removíveis)
 for d in "${DESKTOP_DIRS[@]}"; do
-  write_desktop_icons "$d"
+  [ -d "$d" ] || continue
+  rm -f "$d"/01-*.desktop "$d"/02-*.desktop "$d"/03-*.desktop "$d"/04-*.desktop \
+        "$d/Home.desktop" "$d/home.desktop" \
+        "$d/Documentos.desktop" "$d/documentos.desktop" \
+        "$d/Downloads.desktop" "$d/downloads.desktop" \
+        "$d/Lixeira.desktop" "$d/lixeira.desktop"
 done
+
+cat <<'EOF' > "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-desktop" version="1.0">
+  <property name="desktop-icons" type="empty">
+    <property name="style" type="int" value="2"/>
+    <property name="icon-size" type="uint" value="48"/>
+    <property name="show-thumbnails" type="bool" value="false"/>
+    <property name="file-icons" type="empty">
+      <property name="show-home" type="bool" value="true"/>
+      <property name="show-trash" type="bool" value="true"/>
+      <property name="show-filesystem" type="bool" value="false"/>
+      <property name="show-removable" type="bool" value="true"/>
+      <property name="show-network-windows" type="bool" value="false"/>
+    </property>
+  </property>
+</channel>
+EOF
 
 # 3. Openbox rc.xml com 2 áreas de trabalho
 RC_XML="$HOME/.config/openbox/rc.xml"
@@ -1446,7 +1397,7 @@ ${hr 1}
 ]];
 EOF
 
-# 15. Autostart do Openbox (Thunar como padrão + xfdesktop para ícones da área de trabalho)
+# 15. Autostart do Openbox (Thunar como padrão + xfdesktop com Início, Lixeira e CD/DVD)
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 export DISPLAY="${DISPLAY:-:0}"
 export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-XFCE}"
@@ -1474,16 +1425,19 @@ fi
 XDG_DESKTOP="$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DESKTOP || echo "$HOME/Desktop")"
 for d in "$XDG_DESKTOP" "$HOME/Desktop" "$HOME/Área de trabalho" "$HOME/Área de Trabalho"; do
   [ -d "$d" ] || continue
-  for f in "$d/Home.desktop" "$d/Documentos.desktop" "$d/Downloads.desktop" "$d/Lixeira.desktop"; do
-    if [ -f "$f" ]; then
-      chmod +x "$f" 2>/dev/null || true
-      if command -v gio >/dev/null 2>&1; then
-        gio set "$f" metadata::trusted true 2>/dev/null || true
-      fi
-      touch "$f" 2>/dev/null || true
-    fi
-  done
+  rm -f "$d/Home.desktop" "$d/home.desktop" \
+        "$d/Documentos.desktop" "$d/documentos.desktop" \
+        "$d/Downloads.desktop" "$d/downloads.desktop" \
+        "$d/Lixeira.desktop" "$d/lixeira.desktop"
 done
+
+if command -v xfconf-query >/dev/null 2>&1; then
+  xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-home -n -t bool -s true 2>/dev/null || true
+  xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-trash -n -t bool -s true 2>/dev/null || true
+  xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-removable -n -t bool -s true 2>/dev/null || true
+  xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-filesystem -n -t bool -s false 2>/dev/null || true
+  xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-network-windows -n -t bool -s false 2>/dev/null || true
+fi
 
 xfdesktop --quit 2>/dev/null || true
 pcmanfm --desktop-off 2>/dev/null || true
@@ -1499,4 +1453,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração completa atualizada: Thunar definido como padrão e xfdesktop ativo na área de trabalho."
+echo "Configuração completa atualizada: área de trabalho com Início, Lixeira e CD/DVD (sem duplicatas)."
