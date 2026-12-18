@@ -1,11 +1,12 @@
+#Esse codigo e do arquivo /home/$USER/setup-openbox-visual.sh
 #!/usr/bin/env bash
 set -euo pipefail
 
 mkdir -p "$HOME/.config/openbox" \
          "$HOME/.config/tint2" \
          "$HOME/.config/conky" \
-         "$HOME/.config/pcmanfm/default" \
          "$HOME/.config/gtk-3.0" \
+         "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml" \
          "$HOME/.local/share/applications" \
          "$HOME/.local/share/backgrounds"
 
@@ -22,7 +23,7 @@ DESKTOP_DIR="${DESKTOP_DIRS[0]}"
 mkdir -p "$DESKTOP_DIR"
 
 MISSING_PKGS=""
-for pkg in wmctrl rofi fonts-noto-color-emoji adwaita-icon-theme papirus-icon-theme pulseaudio-utils libglib2.0-bin xdg-utils pcmanfm x11-xserver-utils; do
+for pkg in wmctrl rofi fonts-noto-color-emoji fonts-noto-core adwaita-icon-theme papirus-icon-theme pulseaudio-utils libglib2.0-bin xdg-utils pcmanfm xfdesktop4 x11-xserver-utils; do
   if ! dpkg -s "$pkg" >/dev/null 2>&1; then
     MISSING_PKGS="$MISSING_PKGS $pkg"
   fi
@@ -42,7 +43,7 @@ if command -v fc-cache >/dev/null 2>&1; then
   fc-cache -f >/dev/null 2>&1 || true
 fi
 
-# Helper para detectar resolução atual da tela (largura e altura)
+#Esse codigo e do arquivo /home/$USER/.config/tint2/screen-geom.sh
 cat <<'EOF' > "$HOME/.config/tint2/screen-geom.sh"
 #!/bin/sh
 W=""
@@ -73,7 +74,7 @@ printf "%s %s\n" "$W" "$H"
 EOF
 chmod +x "$HOME/.config/tint2/screen-geom.sh"
 
-# Helper para abrir o gerenciador de arquivos padrão do sistema (priorizando PCManFM)
+#Esse codigo e do arquivo /home/$USER/.config/tint2/open-default-file-manager.sh
 cat <<'EOF' > "$HOME/.config/tint2/open-default-file-manager.sh"
 #!/usr/bin/env python3
 import os
@@ -118,6 +119,9 @@ def parse_exec(desktop_path: str):
         pass
     return None
 
+if shutil.which("pcmanfm"):
+    os.execvp("pcmanfm", ["pcmanfm", target])
+
 if shutil.which("xdg-mime"):
     try:
         res = subprocess.run(
@@ -134,7 +138,7 @@ if shutil.which("xdg-mime"):
     except Exception:
         pass
 
-for fm in ("pcmanfm", "thunar", "nautilus", "dolphin", "nemo", "caja"):
+for fm in ("thunar", "nautilus", "dolphin", "nemo", "caja"):
     if shutil.which(fm):
         os.execvp(fm, [fm, target])
 
@@ -143,7 +147,7 @@ if shutil.which("xdg-open"):
 EOF
 chmod +x "$HOME/.config/tint2/open-default-file-manager.sh"
 
-# 1. Papel de parede azul-petróleo escuro ajustado à resolução atual
+#Esse codigo e do arquivo /home/$USER/.local/share/backgrounds/openbox-petrol.png
 SCREEN_GEOM="$("$HOME/.config/tint2/screen-geom.sh" 2>/dev/null || echo "1920 1080")"
 SCR_W="${SCREEN_GEOM%% *}"
 SCR_H="${SCREEN_GEOM##* }"
@@ -173,7 +177,7 @@ elif command -v convert >/dev/null 2>&1; then
   convert -size "${SCR_W}x${SCR_H}" gradient:"#082631-#0f3c4b" "$WALLPAPER"
 fi
 
-# 2. Limpar duplicatas e configurar PCManFM para exibir apenas Início, Lixeira e CD/DVD (mounts)
+#Esse codigo e do arquivo /home/$USER/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml
 for d in "${DESKTOP_DIRS[@]}"; do
   [ -d "$d" ] || continue
   rm -f "$d"/01-*.desktop "$d"/02-*.desktop "$d"/03-*.desktop "$d"/04-*.desktop \
@@ -183,55 +187,25 @@ for d in "${DESKTOP_DIRS[@]}"; do
         "$d/Lixeira.desktop" "$d/lixeira.desktop"
 done
 
-cat <<EOF > "$HOME/.config/pcmanfm/default/pcmanfm.conf"
-[config]
-bm_open_method=0
-quick_exec=1
-show_internal_volumes=1
-desktop_manager=1
+cat <<'EOF' > "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml"
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-desktop" version="1.0">
+  <property name="desktop-icons" type="empty">
+    <property name="style" type="int" value="2"/>
+    <property name="icon-size" type="uint" value="48"/>
+    <property name="show-thumbnails" type="bool" value="false"/>
+    <property name="file-icons" type="empty">
+      <property name="show-home" type="bool" value="true"/>
+      <property name="show-trash" type="bool" value="true"/>
+      <property name="show-filesystem" type="bool" value="false"/>
+      <property name="show-removable" type="bool" value="true"/>
+      <property name="show-network-windows" type="bool" value="false"/>
+    </property>
+  </property>
+</channel>
 EOF
 
-cat <<EOF > "$HOME/.config/pcmanfm/default/desktop-items-0.conf"
-[*]
-wallpaper_mode=crop
-wallpaper_common=1
-wallpaper=$WALLPAPER
-desktop_bg=#092934
-desktop_fg=#e6eff2
-desktop_shadow=#05171e
-desktop_font=Sans 9
-show_wm_menu=0
-sort=none;ascending;
-show_documents=0
-show_trash=1
-show_mounts=1
-quick_exec=1
-EOF
-
-# Atalho único para "Início" (a Lixeira e o CD/DVD vêm nativos do PCManFM)
-for d in "${DESKTOP_DIRS[@]}"; do
-  cat <<EOF > "$d/Inicio.desktop"
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=Início
-Comment=Pasta pessoal
-Exec=pcmanfm "$HOME"
-Icon=user-home
-Terminal=false
-StartupNotify=false
-Categories=System;FileManager;
-EOF
-  chmod +x "$d/Inicio.desktop"
-  if command -v gio >/dev/null 2>&1; then
-    gio set "$d/Inicio.desktop" metadata::trusted true 2>/dev/null || true
-  fi
-  touch "$d/Inicio.desktop"
-done
-
-rm -rf "$HOME/.cache/pcmanfm" 2>/dev/null || true
-
-# 3. Openbox rc.xml com 2 áreas de trabalho
+#Esse codigo e do arquivo /home/$USER/.config/openbox/rc.xml
 RC_XML="$HOME/.config/openbox/rc.xml"
 if [ ! -f "$RC_XML" ] && [ -f /etc/xdg/openbox/rc.xml ]; then
   cp /etc/xdg/openbox/rc.xml "$RC_XML"
@@ -286,7 +260,7 @@ tree.write(path, encoding="utf-8", xml_declaration=True)
 PY
 fi
 
-# 4. Tema escuro GTK 3 e tema de ícones
+#Esse codigo e do arquivo /home/$USER/.config/gtk-3.0/settings.ini
 cat <<'EOF' > "$HOME/.config/gtk-3.0/settings.ini"
 [Settings]
 gtk-application-prefer-dark-theme=1
@@ -294,7 +268,7 @@ gtk-font-name=Sans 9
 gtk-icon-theme-name=Papirus-Dark
 EOF
 
-# 5. Rótulo dinâmico com efeito verde escuro (#0f4c2c) ao passar o rato
+#Esse codigo e do arquivo /home/$USER/.config/tint2/top-label.sh
 cat <<'EOF' > "$HOME/.config/tint2/top-label.sh"
 #!/bin/sh
 KEY="$1"
@@ -313,7 +287,7 @@ fi
 EOF
 chmod +x "$HOME/.config/tint2/top-label.sh"
 
-# 6. Helper para abrir o navegador predefinido do sistema
+#Esse codigo e do arquivo /home/$USER/.config/tint2/open-default-browser.sh
 cat <<'EOF' > "$HOME/.config/tint2/open-default-browser.sh"
 #!/bin/sh
 if command -v xdg-settings >/dev/null 2>&1; then
@@ -346,7 +320,7 @@ done
 EOF
 chmod +x "$HOME/.config/tint2/open-default-browser.sh"
 
-# 7. Métricas compactas e responsivas
+#Esse codigo e do arquivo /home/$USER/.config/tint2/top-metrics.sh
 cat <<'EOF' > "$HOME/.config/tint2/top-metrics.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
@@ -400,7 +374,7 @@ fi
 EOF
 chmod +x "$HOME/.config/tint2/top-metrics.sh"
 
-# 8. Painéis superiores divididos: menus à esquerda e métricas encostadas à direita
+#Esse codigo e do arquivo /home/$USER/.config/tint2/tint2-top-left.tint2rc
 TOP_FONT="Sans 9"
 if [ "$SCR_W" -lt 1152 ]; then
   TOP_FONT="Sans 8"
@@ -560,6 +534,7 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
+#Esse codigo e do arquivo /home/$USER/.config/tint2/tint2-top-right.tint2rc
 cat <<EOF > "$HOME/.config/tint2/tint2-top-right.tint2rc"
 rounded = 0
 border_width = 1
@@ -588,7 +563,7 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 9. Popup de rede sem fio
+#Esse codigo e do arquivo /home/$USER/.config/tint2/net-popup.py
 cat <<'EOF' > "$HOME/.config/tint2/net-popup.py"
 #!/usr/bin/env python3
 import os
@@ -874,7 +849,7 @@ if __name__ == "__main__":
 EOF
 chmod +x "$HOME/.config/tint2/net-popup.py"
 
-# 10. Popup de volume minimalista sem borda de janela (responsivo)
+#Esse codigo e do arquivo /home/$USER/.config/tint2/vol-slider.py
 cat <<'EOF' > "$HOME/.config/tint2/vol-slider.py"
 #!/usr/bin/env python3
 import os
@@ -1110,7 +1085,163 @@ if __name__ == "__main__":
 EOF
 chmod +x "$HOME/.config/tint2/vol-slider.py"
 
-# 11. Scripts da barra inferior
+#Esse codigo e do arquivo /home/$USER/.config/tint2/power-popup.py
+cat <<'EOF' > "$HOME/.config/tint2/power-popup.py"
+#!/usr/bin/env python3
+import os
+import shutil
+import signal
+import subprocess
+import tkinter as tk
+
+PID_FILE = f"/tmp/tint2-power-popup-{os.environ.get('USER', 'user')}.pid"
+
+
+def toggle_existing():
+    if os.path.exists(PID_FILE):
+        try:
+            with open(PID_FILE, "r", encoding="utf-8") as f:
+                old_pid = int(f.read().strip())
+            os.kill(old_pid, signal.SIGTERM)
+            os.remove(PID_FILE)
+            return True
+        except Exception:
+            try:
+                os.remove(PID_FILE)
+            except Exception:
+                pass
+    return False
+
+
+def run_action(action):
+    if action == "poweroff":
+        cmds = [
+            ["systemctl", "poweroff"],
+            ["loginctl", "poweroff"],
+            ["xfce4-session-logout", "--halt"],
+        ]
+    elif action == "reboot":
+        cmds = [
+            ["systemctl", "reboot"],
+            ["loginctl", "reboot"],
+            ["xfce4-session-logout", "--reboot"],
+        ]
+    else:
+        cmds = [
+            ["openbox", "--exit"],
+            ["xfce4-session-logout", "--logout"],
+            ["pkill", "-TERM", "-u", str(os.getuid()), "openbox"],
+        ]
+    for args in cmds:
+        if shutil.which(args[0]):
+            subprocess.Popen(args, start_new_session=True)
+            break
+
+
+def main():
+    if toggle_existing():
+        return
+
+    with open(PID_FILE, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+
+    root = tk.Tk()
+    root.overrideredirect(True)
+    root.attributes("-topmost", True)
+    bg = "#0c222b"
+    hover_bg = "#184657"
+    fg = "#e6eff2"
+    border = "#529db8"
+    root.configure(bg=border)
+
+    inner = tk.Frame(root, bg=bg)
+    inner.pack(fill="both", expand=True, padx=1, pady=1)
+
+    content = tk.Frame(inner, bg=bg)
+    content.pack(fill="both", expand=True, padx=4, pady=4)
+
+    def cleanup():
+        try:
+            if os.path.exists(PID_FILE):
+                os.remove(PID_FILE)
+        except Exception:
+            pass
+        root.destroy()
+
+    def trigger(action):
+        cleanup()
+        run_action(action)
+
+    options = [
+        ("Desligar", "poweroff", "#ff5252"),
+        ("Encerrar sessão", "logout", fg),
+        ("Reiniciar", "reboot", "#4fc3f7"),
+    ]
+
+    for label, action, color in options:
+        row = tk.Frame(content, bg=bg, cursor="hand2")
+        row.pack(fill="x", pady=1)
+        lbl = tk.Label(
+            row,
+            text=f"  {label}",
+            bg=bg,
+            fg=color,
+            font=("Sans", 9, "bold"),
+            anchor="w",
+        )
+        lbl.pack(fill="x", padx=6, pady=4)
+
+        def on_enter(_e, r=row, l=lbl):
+            r.configure(bg=hover_bg)
+            l.configure(bg=hover_bg)
+
+        def on_leave(_e, r=row, l=lbl):
+            r.configure(bg=bg)
+            l.configure(bg=bg)
+
+        def on_click(_e, act=action):
+            trigger(act)
+
+        for w in (row, lbl):
+            w.bind("<Enter>", on_enter)
+            w.bind("<Leave>", on_leave)
+            w.bind("<Button-1>", on_click)
+
+    root.update_idletasks()
+    sw = root.winfo_screenwidth()
+    sh = root.winfo_screenheight()
+    w = max(175, root.winfo_reqwidth())
+    h = max(92, root.winfo_reqheight())
+    x = 8
+    y = max(36, sh - h - 34)
+    root.geometry(f"{w}x{h}+{x}+{y}")
+
+    root.bind("<Escape>", lambda _e: cleanup())
+    root.bind("<FocusOut>", lambda _e: cleanup())
+    root.focus_force()
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
+EOF
+chmod +x "$HOME/.config/tint2/power-popup.py"
+
+#Esse codigo e do arquivo /home/$USER/.config/tint2/bottom-power.sh
+cat <<'EOF' > "$HOME/.config/tint2/bottom-power.sh"
+#!/bin/sh
+FONT_FACE="Sans"
+if command -v fc-list >/dev/null 2>&1; then
+  FACE=$(fc-list :charset=23fb family 2>/dev/null | head -n 1 | cut -d',' -f1 | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')
+  if [ -n "$FACE" ]; then
+    FONT_FACE="$FACE"
+  fi
+fi
+printf "<span font_desc=\"%s Bold 12\" foreground=\"#e53935\">⏻</span>" "$FONT_FACE"
+EOF
+chmod +x "$HOME/.config/tint2/bottom-power.sh"
+
+#Esse codigo e do arquivo /home/$USER/.config/tint2/bottom-workspaces.sh
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -1131,6 +1262,7 @@ printf "%s   %s" "$D1" "$D2"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-workspaces.sh"
 
+#Esse codigo e do arquivo /home/$USER/.config/tint2/bottom-net.sh
 cat <<'EOF' > "$HOME/.config/tint2/bottom-net.sh"
 #!/bin/sh
 IFACE=$(ip -4 route show default 2>/dev/null | awk '/dev/ {print $5; exit}')
@@ -1142,6 +1274,7 @@ fi
 EOF
 chmod +x "$HOME/.config/tint2/bottom-net.sh"
 
+#Esse codigo e do arquivo /home/$USER/.config/tint2/bottom-vol.sh
 cat <<'EOF' > "$HOME/.config/tint2/bottom-vol.sh"
 #!/bin/sh
 VOL="Vol: --"
@@ -1189,12 +1322,8 @@ printf "   <span foreground=\"%s\">%s</span> %s     " "$COL" "$ICON" "$VOL"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-vol.sh"
 
-BOT_FONT="Sans 9"
-if [ "$SCR_W" -lt 1152 ]; then
-  BOT_FONT="Sans 8"
-fi
-
-cat <<EOF > "$HOME/.config/tint2/tint2-bottom.tint2rc"
+#Esse codigo e do arquivo /home/$USER/.config/tint2/tint2-bottom-left.tint2rc
+cat <<EOF > "$HOME/.config/tint2/tint2-bottom-left.tint2rc"
 rounded = 0
 border_width = 1
 background_color = #0c222b 92
@@ -1205,12 +1334,27 @@ border_width = 1
 background_color = #143947 98
 border_color = #529db8 95
 
-panel_items = ETEEC
-panel_size = 100% 28
-panel_position = bottom center horizontal
+panel_items = EE
+panel_size = 180 28
+panel_position = bottom left horizontal
 panel_layer = bottom
 panel_background_id = 1
 font_shadow = 0
+
+execp = new
+execp_name = bottom_power
+execp_command = $HOME/.config/tint2/bottom-power.sh
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 1
+execp_lclick_command = python3 $HOME/.config/tint2/power-popup.py
+execp_font = Sans Bold 11
+execp_font_color = #e53935 100
+execp_padding = 10 2
+execp_background_id = 0
+execp_centered = 1
 
 execp = new
 execp_name = bottom_workspaces
@@ -1223,9 +1367,29 @@ execp_markup = 1
 execp_lclick_command = sh -c 'CUR=\$(xprop -root _NET_CURRENT_DESKTOP 2>/dev/null | awk -F"= " "{print \$2}" | tr -d " "); if [ "\$CUR" = "0" ]; then wmctrl -s 1 2>/dev/null || true; else wmctrl -s 0 2>/dev/null || true; fi'
 execp_font = Sans Bold 9
 execp_font_color = #e6eff2 100
-execp_padding = 5 2
+execp_padding = 6 2
 execp_background_id = 2
 execp_centered = 1
+EOF
+
+#Esse codigo e do arquivo /home/$USER/.config/tint2/tint2-bottom-right.tint2rc
+BOT_FONT="Sans 9"
+if [ "$SCR_W" -lt 1152 ]; then
+  BOT_FONT="Sans 8"
+fi
+
+cat <<EOF > "$HOME/.config/tint2/tint2-bottom-right.tint2rc"
+rounded = 0
+border_width = 1
+background_color = #0c222b 92
+border_color = #1e3e4b 80
+
+panel_items = TEEC
+panel_size = 90% 28
+panel_position = bottom right horizontal
+panel_layer = bottom
+panel_background_id = 1
+font_shadow = 0
 
 taskbar_mode = single_desktop
 taskbar_padding = 2 2 2
@@ -1278,7 +1442,7 @@ clock_padding = 12 2
 clock_background_id = 0
 EOF
 
-# 12. Observador de hover via libX11 (detecta a janela tint2-top-left dinamicamente)
+#Esse codigo e do arquivo /home/$USER/.config/tint2/top-hover-cursor.py
 cat <<'EOF' > "$HOME/.config/tint2/top-hover-cursor.py"
 #!/usr/bin/env python3
 import ctypes
@@ -1429,7 +1593,7 @@ finally:
 EOF
 chmod +x "$HOME/.config/tint2/top-hover-cursor.py"
 
-# 13. Conky lateral direito (largura proporcional em telas menores)
+#Esse codigo e do arquivo /home/$USER/.config/conky/conky.conf
 CONKY_MIN_W=230
 CONKY_MAX_W=250
 CONKY_GAP_X=18
@@ -1483,10 +1647,10 @@ Máquina: \${nodename}
 ]];
 EOF
 
-# 14. Autostart do Openbox (PCManFM como padrão + desktop sem duplicatas)
+#Esse codigo e do arquivo /home/$USER/.config/openbox/autostart
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 export DISPLAY="${DISPLAY:-:0}"
-export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-OPENBOX}"
+export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-XFCE}"
 
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
@@ -1508,20 +1672,37 @@ elif command -v xprop >/dev/null 2>&1; then
     xprop -root -f _NET_NUMBER_OF_DESKTOPS 32c -set _NET_NUMBER_OF_DESKTOPS 2 2>/dev/null || true
 fi
 
+XDG_DESKTOP="$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DESKTOP || echo "$HOME/Desktop")"
+for d in "$XDG_DESKTOP" "$HOME/Desktop" "$HOME/Área de trabalho" "$HOME/Área de Trabalho"; do
+  [ -d "$d" ] || continue
+  rm -f "$d/Home.desktop" "$d/home.desktop" \
+        "$d/Documentos.desktop" "$d/documentos.desktop" \
+        "$d/Downloads.desktop" "$d/downloads.desktop" \
+        "$d/Lixeira.desktop" "$d/lixeira.desktop"
+done
+
+if command -v xfconf-query >/dev/null 2>&1; then
+  xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-home -n -t bool -s true 2>/dev/null || true
+  xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-trash -n -t bool -s true 2>/dev/null || true
+  xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-removable -n -t bool -s true 2>/dev/null || true
+  xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-filesystem -n -t bool -s false 2>/dev/null || true
+  xfconf-query -c xfce4-desktop -p /desktop-icons/file-icons/show-network-windows -n -t bool -s false 2>/dev/null || true
+fi
+
 xfdesktop --quit 2>/dev/null || true
 pcmanfm --desktop-off 2>/dev/null || true
 killall -q xfdesktop pcmanfm tint2 conky pasystray volumeicon nm-applet 2>/dev/null || true
 pkill -f top-hover-cursor.py 2>/dev/null || true
-rm -rf "$HOME/.cache/pcmanfm" 2>/dev/null || true
 rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 
-(sleep 0.6 && env DISPLAY="$DISPLAY" nohup pcmanfm --desktop >/tmp/pcmanfm-desktop.log 2>&1 &)
+(sleep 0.6 && env DISPLAY="$DISPLAY" XDG_CURRENT_DESKTOP="XFCE" nohup xfdesktop >/tmp/xfdesktop.log 2>&1 &)
 (sleep 0.9 && tint2 -c "$HOME/.config/tint2/tint2-top-left.tint2rc" &)
 (sleep 1.0 && tint2 -c "$HOME/.config/tint2/tint2-top-right.tint2rc" &)
-(sleep 1.2 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc" &)
+(sleep 1.2 && tint2 -c "$HOME/.config/tint2/tint2-bottom-left.tint2rc" &)
+(sleep 1.3 && tint2 -c "$HOME/.config/tint2/tint2-bottom-right.tint2rc" &)
 (sleep 1.6 && conky -c "$HOME/.config/conky/conky.conf" &)
 (sleep 1.8 && DISPLAY="$DISPLAY" python3 "$HOME/.config/tint2/top-hover-cursor.py" &)
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração completa atualizada: PCManFM no lugar do Thunar, desktop limpo e painéis responsivos."
+echo "Configuração completa atualizada: pcmanfm no lugar do thunar."
