@@ -1,5 +1,5 @@
-#Esse codigo e do arquivo /home/$USER/setup-openbox-visual.sh
 #!/usr/bin/env bash
+# Esse codigo e do arquivo /home/$USER/setup-openbox-visual.sh
 set -euo pipefail
 
 mkdir -p "$HOME/.config/openbox" \
@@ -1408,6 +1408,234 @@ if __name__ == "__main__":
 EOF
 chmod +x "$HOME/.config/tint2/power-popup.py"
 
+#Esse codigo e do arquivo /home/$USER/.config/tint2/cal-popup.py
+cat <<'EOF' > "$HOME/.config/tint2/cal-popup.py"
+#!/usr/bin/env python3
+import calendar
+import datetime
+import importlib.util
+import os
+import shutil
+import signal
+import subprocess
+import tkinter as tk
+
+PID_FILE = f"/tmp/tint2-cal-popup-{os.environ.get('USER', 'user')}.pid"
+
+MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
+         "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"]
+DIAS_LONGO = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
+DIAS_CURTO = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"]
+
+
+def load_auto_close():
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "popup-auto-close.py")
+    spec = importlib.util.spec_from_file_location("popup_auto_close", p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.attach_outside_click_close
+
+
+def toggle_existing():
+    if os.path.exists(PID_FILE):
+        try:
+            with open(PID_FILE, "r", encoding="utf-8") as f:
+                old_pid = int(f.read().strip())
+            os.kill(old_pid, signal.SIGTERM)
+            os.remove(PID_FILE)
+            return True
+        except Exception:
+            try:
+                os.remove(PID_FILE)
+            except Exception:
+                pass
+    return False
+
+
+def open_datetime_settings(cleanup_fn):
+    cleanup_fn()
+    if shutil.which("gnome-control-center"):
+        subprocess.Popen(["gnome-control-center", "datetime"], start_new_session=True)
+    elif shutil.which("cinnamon-settings"):
+        subprocess.Popen(["cinnamon-settings", "calendar"], start_new_session=True)
+    elif shutil.which("xfce4-terminal"):
+        subprocess.Popen(
+            ["xfce4-terminal", "-e", "sudo dpkg-reconfigure tzdata"],
+            start_new_session=True,
+        )
+
+
+def main():
+    if toggle_existing():
+        return
+
+    with open(PID_FILE, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+
+    root = tk.Tk()
+    root.overrideredirect(True)
+    root.attributes("-topmost", True)
+
+    bg = "#2b2b2b"
+    hover_bg = "#3a3a3a"
+    fg = "#e6e6e6"
+    muted_fg = "#7d7d7d"
+    border = "#454545"
+    today_bg = "#4a4a4a"
+    root.configure(bg=border)
+
+    inner = tk.Frame(root, bg=bg)
+    inner.pack(fill="both", expand=True, padx=1, pady=1)
+
+    content = tk.Frame(inner, bg=bg)
+    content.pack(fill="both", expand=True, padx=8, pady=6)
+
+    closed = {"done": False}
+
+    def cleanup():
+        if closed["done"]:
+            return
+        closed["done"] = True
+        try:
+            if os.path.exists(PID_FILE):
+                os.remove(PID_FILE)
+        except Exception:
+            pass
+        try:
+            root.destroy()
+        except Exception:
+            pass
+
+    hoje = datetime.date.today()
+    view = {"y": hoje.year, "m": hoje.month}
+    cal = calendar.Calendar(firstweekday=6)  # semana começa no domingo
+
+    def shift_month(delta):
+        m = view["m"] - 1 + delta
+        view["y"] = min(9999, max(1, view["y"] + m // 12))
+        view["m"] = m % 12 + 1
+        rebuild()
+
+    def shift_year(delta):
+        view["y"] = min(9999, max(1, view["y"] + delta))
+        rebuild()
+
+    def goto(date):
+        view["y"], view["m"] = date.year, date.month
+        rebuild()
+
+    def hover_label(text, command=None, font=("Sans", 9), fg_color=fg):
+        lbl = tk.Label(content, text=text, bg=bg, fg=fg_color, font=font,
+                       cursor="hand2" if command else "arrow")
+        if command:
+            lbl.bind("<Enter>", lambda _e, w=lbl: w.configure(bg=hover_bg))
+            lbl.bind("<Leave>", lambda _e, w=lbl: w.configure(bg=bg))
+            lbl.bind("<Button-1>", lambda _e: command())
+        return lbl
+
+    def rebuild():
+        for w in content.winfo_children():
+            w.destroy()
+
+        # Cabeçalho: "terça, 24 de janeiro de 2012"
+        titulo = f"{DIAS_LONGO[hoje.weekday()]}, {hoje.day} de {MESES[hoje.month - 1]} de {hoje.year}"
+        tk.Label(content, text=titulo, bg=bg, fg=muted_fg, font=("Sans", 9)).grid(
+            row=0, column=0, columnspan=7, sticky="w", pady=(0, 6))
+
+        # Navegação: ◄ mês ►      ◄ ano ►
+        nav = tk.Frame(content, bg=bg)
+        nav.grid(row=1, column=0, columnspan=7, sticky="ew", pady=(0, 4))
+
+        left = tk.Frame(nav, bg=bg)
+        left.pack(side="left")
+        for txt, cmd in (("◄", lambda: shift_month(-1)),):
+            b = tk.Label(left, text=txt, bg=bg, fg=fg, font=("Sans", 9), cursor="hand2")
+            b.bind("<Enter>", lambda _e, w=b: w.configure(bg=hover_bg))
+            b.bind("<Leave>", lambda _e, w=b: w.configure(bg=bg))
+            b.bind("<Button-1>", lambda _e, c=cmd: c())
+            b.pack(side="left", padx=2)
+        tk.Label(left, text=MESES[view["m"] - 1], bg=bg, fg=fg,
+                 font=("Sans", 9), width=9).pack(side="left")
+        b = tk.Label(left, text="►", bg=bg, fg=fg, font=("Sans", 9), cursor="hand2")
+        b.bind("<Enter>", lambda _e, w=b: w.configure(bg=hover_bg))
+        b.bind("<Leave>", lambda _e, w=b: w.configure(bg=bg))
+        b.bind("<Button-1>", lambda _e: shift_month(1))
+        b.pack(side="left", padx=2)
+
+        right = tk.Frame(nav, bg=bg)
+        right.pack(side="right")
+        b = tk.Label(right, text="◄", bg=bg, fg=fg, font=("Sans", 9), cursor="hand2")
+        b.bind("<Enter>", lambda _e, w=b: w.configure(bg=hover_bg))
+        b.bind("<Leave>", lambda _e, w=b: w.configure(bg=bg))
+        b.bind("<Button-1>", lambda _e: shift_year(-1))
+        b.pack(side="left", padx=2)
+        tk.Label(right, text=str(view["y"]), bg=bg, fg=fg,
+                 font=("Sans", 9), width=5).pack(side="left")
+        b = tk.Label(right, text="►", bg=bg, fg=fg, font=("Sans", 9), cursor="hand2")
+        b.bind("<Enter>", lambda _e, w=b: w.configure(bg=hover_bg))
+        b.bind("<Leave>", lambda _e, w=b: w.configure(bg=bg))
+        b.bind("<Button-1>", lambda _e: shift_year(1))
+        b.pack(side="left", padx=2)
+
+        # Dias da semana
+        for c, nome in enumerate(DIAS_CURTO):
+            tk.Label(content, text=nome, bg=bg, fg=fg, font=("Sans", 8, "bold"),
+                     width=4).grid(row=2, column=c, pady=(2, 2))
+
+        # Semanas (sempre 6 linhas para a altura não mudar)
+        semanas = cal.monthdatescalendar(view["y"], view["m"])
+        while len(semanas) < 6:
+            ultimo = semanas[-1][-1]
+            semanas.append([ultimo + datetime.timedelta(days=i + 1) for i in range(7)])
+
+        for r, semana in enumerate(semanas[:6]):
+            for c, d in enumerate(semana):
+                outro_mes = d.month != view["m"]
+                eh_hoje = d == hoje
+                lbl = tk.Label(
+                    content,
+                    text=str(d.day),
+                    width=4,
+                    bg=today_bg if eh_hoje else bg,
+                    fg=muted_fg if outro_mes else ("#ffffff" if eh_hoje else fg),
+                    font=("Sans", 9, "bold" if eh_hoje else "normal"),
+                    cursor="hand2" if outro_mes else "arrow",
+                )
+                lbl.grid(row=3 + r, column=c, pady=1, ipady=2)
+                if outro_mes:
+                    lbl.bind("<Button-1>", lambda _e, dd=d: goto(dd))
+
+        # Rodapé
+        tk.Frame(content, bg="#3c3c3c", height=1).grid(
+            row=9, column=0, columnspan=7, sticky="ew", pady=(6, 4))
+        rodape = hover_label("Configurações de data e hora...",
+                             lambda: open_datetime_settings(cleanup))
+        rodape.grid(row=10, column=0, columnspan=7, sticky="w")
+
+        # Posiciona acima do painel inferior, alinhado à direita
+        root.update_idletasks()
+        sw = root.winfo_screenwidth()
+        sh = root.winfo_screenheight()
+        w = root.winfo_reqwidth()
+        h = root.winfo_reqheight()
+        x = max(8, sw - w - 8)
+        y = max(36, sh - h - 34)
+        root.geometry(f"{w}x{h}+{x}+{y}")
+
+    rebuild()
+    attach_auto_close = load_auto_close()
+    attach_auto_close(root, cleanup)
+    root.bind("<Escape>", lambda _e: cleanup())
+    root.bind("<FocusOut>", lambda e: cleanup() if e.widget is root else None)
+    root.focus_force()
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()
+EOF
+chmod +x "$HOME/.config/tint2/cal-popup.py"
+
 #Esse codigo e do arquivo /home/$USER/.config/tint2/bottom-power.sh
 cat <<'EOF' > "$HOME/.config/tint2/bottom-power.sh"
 #!/bin/sh
@@ -1565,7 +1793,7 @@ border_width = 1
 background_color = #0c222b 92
 border_color = #1e3e4b 80
 
-panel_items = TEEC
+panel_items = TEEEC
 panel_size = 90% 28
 panel_position = bottom right horizontal
 panel_layer = bottom
@@ -1616,11 +1844,28 @@ execp_padding = 4 2
 execp_background_id = 0
 execp_centered = 0
 
+execp = new
+execp_name = bottom_cal
+execp_command = printf "📅"
+execp_interval = 3600
+execp_has_icon = 0
+execp_cache_icon = 0
+execp_continuous = 0
+execp_markup = 0
+execp_tooltip = Calendário
+execp_lclick_command = python3 $HOME/.config/tint2/cal-popup.py
+execp_font = Sans, Noto Color Emoji 10
+execp_font_color = #dce7ec 100
+execp_padding = 4 2
+execp_background_id = 0
+execp_centered = 0
+
 time1_format = %H:%M
 time1_font = Sans Bold 9
 clock_font_color = #e6eff2 100
 clock_padding = 12 2
 clock_background_id = 0
+clock_lclick_command = python3 $HOME/.config/tint2/cal-popup.py
 EOF
 
 #Esse codigo e do arquivo /home/$USER/.config/tint2/top-hover-cursor.py
@@ -1886,4 +2131,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração completa atualizada: aplicativos, power, rede e volume ativos novamente."
+echo "Configuração completa atualizada: aplicativos, power, rede, volume e calendário ativos."
