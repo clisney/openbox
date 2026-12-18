@@ -60,7 +60,6 @@ color = (229, 57, 53, 255)
 stroke = 13
 pad = 16
 
-# Arco circular aberto no topo (estilo botão power clássico)
 draw.arc(
     [pad, pad, size - pad, size - pad],
     start=-58,
@@ -69,7 +68,6 @@ draw.arc(
     width=stroke,
 )
 
-# Linha vertical central superior
 cx = size // 2
 draw.line(
     [(cx, pad - 2), (cx, size // 2 + 4)],
@@ -77,7 +75,6 @@ draw.line(
     width=stroke,
 )
 
-# Arredondamento suave nas pontas da linha
 r = stroke // 2
 draw.ellipse([cx - r, pad - 2 - r, cx + r, pad - 2 + r], fill=color)
 draw.ellipse([cx - r, size // 2 + 4 - r, cx + r, size // 2 + 4 + r], fill=color)
@@ -1277,7 +1274,7 @@ chmod +x "$HOME/.config/tint2/power-popup.py"
 #Esse codigo e do arquivo /home/$USER/.config/tint2/bottom-power.sh
 cat <<'EOF' > "$HOME/.config/tint2/bottom-power.sh"
 #!/bin/sh
-printf ""
+printf "<span foreground=\"#e53935\"><b>⏻</b></span>"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-power.sh"
 
@@ -1385,15 +1382,14 @@ execp = new
 execp_name = bottom_power
 execp_command = $HOME/.config/tint2/bottom-power.sh
 execp_interval = 3600
-execp_has_icon = 1
+execp_has_icon = 0
 execp_cache_icon = 0
-execp_icon_size = 18
 execp_continuous = 0
-execp_markup = 0
+execp_markup = 1
 execp_lclick_command = python3 $HOME/.config/tint2/power-popup.py
-execp_font = Sans 9
+execp_font = Sans, Noto Color Emoji Bold 11
 execp_font_color = #e53935 100
-execp_padding = 8 2
+execp_padding = 10 2
 execp_background_id = 0
 execp_centered = 1
 
@@ -1746,4 +1742,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração completa atualizada: ícone de power vetorial vermelho em PNG."
+echo "Configuração completa atualizada: botão power vermelho reposto à esquerda de 1 e 2."
