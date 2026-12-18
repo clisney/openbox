@@ -23,7 +23,7 @@ DESKTOP_DIR="${DESKTOP_DIRS[0]}"
 mkdir -p "$DESKTOP_DIR"
 
 MISSING_PKGS=""
-for pkg in wmctrl rofi fonts-noto-color-emoji fonts-noto-core adwaita-icon-theme papirus-icon-theme pulseaudio-utils libglib2.0-bin xdg-utils pcmanfm xfdesktop4 x11-xserver-utils; do
+for pkg in wmctrl rofi fonts-noto-color-emoji fonts-noto-core adwaita-icon-theme papirus-icon-theme pulseaudio-utils libglib2.0-bin xdg-utils thunar xfdesktop4 x11-xserver-utils; do
   if ! dpkg -s "$pkg" >/dev/null 2>&1; then
     MISSING_PKGS="$MISSING_PKGS $pkg"
   fi
@@ -35,8 +35,8 @@ if [ -n "$MISSING_PKGS" ]; then
   sudo apt-get install -y -qq $MISSING_PKGS || true
 fi
 
-if command -v xdg-mime >/dev/null 2>&1 && [ -f /usr/share/applications/pcmanfm.desktop ]; then
-  xdg-mime default pcmanfm.desktop inode/directory 2>/dev/null || true
+if command -v xdg-mime >/dev/null 2>&1 && [ -f /usr/share/applications/thunar.desktop ]; then
+  xdg-mime default thunar.desktop inode/directory 2>/dev/null || true
 fi
 
 if command -v fc-cache >/dev/null 2>&1; then
@@ -147,8 +147,8 @@ def parse_exec(desktop_path: str):
         pass
     return None
 
-if shutil.which("pcmanfm"):
-    os.execvp("pcmanfm", ["pcmanfm", target])
+if shutil.which("thunar"):
+    os.execvp("thunar", ["thunar", target])
 
 if shutil.which("xdg-mime"):
     try:
@@ -166,7 +166,7 @@ if shutil.which("xdg-mime"):
     except Exception:
         pass
 
-for fm in ("thunar", "nautilus", "dolphin", "nemo", "caja"):
+for fm in ("pcmanfm", "nautilus", "dolphin", "nemo", "caja"):
     if shutil.which(fm):
         os.execvp(fm, [fm, target])
 
@@ -657,7 +657,6 @@ def attach_outside_click_close(root, cleanup_fn, grace_sec=0.35):
                     )
                     if not ok:
                         continue
-                    # Button1..Button3 masks: 256, 512, 1024
                     down = bool(mask.value & (256 | 512 | 1024))
                     if down and not prev_down:
                         try:
@@ -691,17 +690,13 @@ chmod +x "$HOME/.config/tint2/popup-auto-close.py"
 #Esse codigo e do arquivo /home/$USER/.config/tint2/net-popup.py
 cat <<'EOF' > "$HOME/.config/tint2/net-popup.py"
 #!/usr/bin/env python3
+import importlib.util
 import os
 import shutil
 import signal
 import subprocess
-import sys
 import tkinter as tk
 from tkinter import simpledialog
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from popup_auto_close import attach_outside_click_close if False else None  # noqa: E402
-import importlib.util
 
 PID_FILE = f"/tmp/tint2-net-popup-{os.environ.get('USER', 'user')}.pid"
 
@@ -1891,4 +1886,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração completa atualizada: rofi em /usr/share/applications e fechamento automático dos popups."
+echo "Configuração completa atualizada: thunar, rofi em /usr/share/applications e fechamento automático dos popups."
