@@ -4,7 +4,6 @@ set -euo pipefail
 mkdir -p "$HOME/.config/openbox" \
          "$HOME/.config/tint2" \
          "$HOME/.config/conky" \
-         "$HOME/.config/pcmanfm/default" \
          "$HOME/.config/gtk-3.0" \
          "$HOME/.local/share/applications" \
          "$HOME/.local/share/backgrounds"
@@ -27,7 +26,7 @@ DESKTOP_DIR="${DESKTOP_DIRS[0]}"
 mkdir -p "$DESKTOP_DIR" "$DOCS_DIR" "$DOWN_DIR"
 
 MISSING_PKGS=""
-for pkg in wmctrl rofi fonts-noto-color-emoji adwaita-icon-theme papirus-icon-theme pulseaudio-utils libglib2.0-bin xdg-utils; do
+for pkg in wmctrl rofi fonts-noto-color-emoji adwaita-icon-theme papirus-icon-theme pulseaudio-utils libglib2.0-bin xdg-utils thunar xfdesktop4; do
   if ! dpkg -s "$pkg" >/dev/null 2>&1; then
     MISSING_PKGS="$MISSING_PKGS $pkg"
   fi
@@ -39,11 +38,15 @@ if [ -n "$MISSING_PKGS" ]; then
   sudo apt-get install -y -qq $MISSING_PKGS || true
 fi
 
+if command -v xdg-mime >/dev/null 2>&1 && [ -f /usr/share/applications/thunar.desktop ]; then
+  xdg-mime default thunar.desktop inode/directory 2>/dev/null || true
+fi
+
 if command -v fc-cache >/dev/null 2>&1; then
   fc-cache -f >/dev/null 2>&1 || true
 fi
 
-# Helper para abrir o gerenciador de arquivos padrão do sistema
+# Helper para abrir o gerenciador de arquivos padrão do sistema (priorizando Thunar)
 cat <<'EOF' > "$HOME/.config/tint2/open-default-file-manager.sh"
 #!/usr/bin/env python3
 import os
@@ -104,12 +107,12 @@ if shutil.which("xdg-mime"):
     except Exception:
         pass
 
-if shutil.which("xdg-open"):
-    os.execvp("xdg-open", ["xdg-open", target])
-
-for fm in ("pcmanfm", "thunar", "nautilus", "dolphin", "nemo", "caja"):
+for fm in ("thunar", "pcmanfm", "nautilus", "dolphin", "nemo", "caja"):
     if shutil.which(fm):
         os.execvp(fm, [fm, target])
+
+if shutil.which("xdg-open"):
+    os.execvp("xdg-open", ["xdg-open", target])
 EOF
 chmod +x "$HOME/.config/tint2/open-default-file-manager.sh"
 
@@ -149,7 +152,6 @@ write_desktop_icons() {
 Version=1.0
 Type=Application
 Name=Home
-GenericName=Home
 Comment=Pasta pessoal
 Exec=$HOME/.config/tint2/open-default-file-manager.sh "$HOME"
 Icon=user-home
@@ -163,7 +165,6 @@ EOF
 Version=1.0
 Type=Application
 Name=Documentos
-GenericName=Documentos
 Comment=Documentos
 Exec=$HOME/.config/tint2/open-default-file-manager.sh "$DOCS_DIR"
 Icon=folder-documents
@@ -177,7 +178,6 @@ EOF
 Version=1.0
 Type=Application
 Name=Downloads
-GenericName=Downloads
 Comment=Downloads
 Exec=$HOME/.config/tint2/open-default-file-manager.sh "$DOWN_DIR"
 Icon=folder-download
@@ -191,7 +191,6 @@ EOF
 Version=1.0
 Type=Application
 Name=Lixeira
-GenericName=Lixeira
 Comment=Lixeira
 Exec=$HOME/.config/tint2/open-default-file-manager.sh "trash:///"
 Icon=user-trash
@@ -213,50 +212,7 @@ for d in "${DESKTOP_DIRS[@]}"; do
   write_desktop_icons "$d"
 done
 
-rm -rf "$HOME/.cache/pcmanfm" 2>/dev/null || true
-
-# 3. Configuração do pcmanfm
-cat <<'EOF' > "$HOME/.config/pcmanfm/default/pcmanfm.conf"
-[config]
-bm_open_method=0
-quick_exec=1
-show_internal_volumes=1
-desktop_manager=1
-EOF
-
-cat <<EOF > "$HOME/.config/pcmanfm/default/desktop-items-0.conf"
-[*]
-wallpaper_mode=color
-wallpaper_common=1
-desktop_bg=#092934
-desktop_fg=#e6eff2
-desktop_shadow=#05171e
-desktop_font=Sans 9
-show_wm_menu=0
-sort=none;ascending;
-show_documents=0
-show_trash=0
-show_mounts=0
-quick_exec=1
-
-[Home.desktop]
-x=24
-y=48
-
-[Documentos.desktop]
-x=24
-y=156
-
-[Downloads.desktop]
-x=24
-y=264
-
-[Lixeira.desktop]
-x=24
-y=372
-EOF
-
-# 4. Openbox rc.xml com 2 áreas de trabalho
+# 3. Openbox rc.xml com 2 áreas de trabalho
 RC_XML="$HOME/.config/openbox/rc.xml"
 if [ ! -f "$RC_XML" ] && [ -f /etc/xdg/openbox/rc.xml ]; then
   cp /etc/xdg/openbox/rc.xml "$RC_XML"
@@ -311,7 +267,7 @@ tree.write(path, encoding="utf-8", xml_declaration=True)
 PY
 fi
 
-# 5. Tema escuro GTK 3 e tema de ícones
+# 4. Tema escuro GTK 3 e tema de ícones
 cat <<'EOF' > "$HOME/.config/gtk-3.0/settings.ini"
 [Settings]
 gtk-application-prefer-dark-theme=1
@@ -319,7 +275,7 @@ gtk-font-name=Sans 9
 gtk-icon-theme-name=Papirus-Dark
 EOF
 
-# 6. Rótulo dinâmico com efeito verde escuro (#0f4c2c) ao passar o rato
+# 5. Rótulo dinâmico com efeito verde escuro (#0f4c2c) ao passar o rato
 cat <<'EOF' > "$HOME/.config/tint2/top-label.sh"
 #!/bin/sh
 KEY="$1"
@@ -338,7 +294,7 @@ fi
 EOF
 chmod +x "$HOME/.config/tint2/top-label.sh"
 
-# 7. Helper para abrir o navegador predefinido do sistema
+# 6. Helper para abrir o navegador predefinido do sistema
 cat <<'EOF' > "$HOME/.config/tint2/open-default-browser.sh"
 #!/bin/sh
 if command -v xdg-settings >/dev/null 2>&1; then
@@ -371,7 +327,7 @@ done
 EOF
 chmod +x "$HOME/.config/tint2/open-default-browser.sh"
 
-# 8. Espaçador calibrado para ficar a ~8px da borda direita
+# 7. Espaçador calibrado para ficar a ~8px da borda direita
 cat <<'EOF' > "$HOME/.config/tint2/top-spacer.sh"
 #!/bin/sh
 PX_W=$(xrandr --current 2>/dev/null | awk '/\*/ {print $1; exit}' | cut -dx -f1)
@@ -386,7 +342,7 @@ printf "%*s" "$SPACES" ""
 EOF
 chmod +x "$HOME/.config/tint2/top-spacer.sh"
 
-# 9. Métricas posicionadas a ~8px do canto superior direito
+# 8. Métricas posicionadas a ~8px do canto superior direito
 cat <<'EOF' > "$HOME/.config/tint2/top-metrics.sh"
 #!/bin/sh
 STATE_FILE="/tmp/tint2-cpu-${USER:-user}.state"
@@ -438,7 +394,7 @@ printf "CPU: %s%% | RAM: %s GiB / %s GiB (%s) | %s | IP: %s " \
 EOF
 chmod +x "$HOME/.config/tint2/top-metrics.sh"
 
-# 10. Painel superior
+# 9. Painel superior
 cat <<EOF > "$HOME/.config/tint2/tint2-top.tint2rc"
 rounded = 0
 border_width = 1
@@ -623,7 +579,7 @@ execp_background_id = 0
 execp_centered = 0
 EOF
 
-# 11. Popup de rede sem fio
+# 10. Popup de rede sem fio
 cat <<'EOF' > "$HOME/.config/tint2/net-popup.py"
 #!/usr/bin/env python3
 import os
@@ -908,7 +864,7 @@ if __name__ == "__main__":
 EOF
 chmod +x "$HOME/.config/tint2/net-popup.py"
 
-# 12. Popup de volume minimalista sem borda de janela
+# 11. Popup de volume minimalista sem borda de janela
 cat <<'EOF' > "$HOME/.config/tint2/vol-slider.py"
 #!/usr/bin/env python3
 import os
@@ -1143,7 +1099,7 @@ if __name__ == "__main__":
 EOF
 chmod +x "$HOME/.config/tint2/vol-slider.py"
 
-# 13. Scripts da barra inferior
+# 12. Scripts da barra inferior
 cat <<'EOF' > "$HOME/.config/tint2/bottom-workspaces.sh"
 #!/bin/sh
 CUR=0
@@ -1312,7 +1268,7 @@ clock_padding = 12 2
 clock_background_id = 0
 EOF
 
-# 14. Observador de hover via libX11 (XQueryPointer)
+# 13. Observador de hover via libX11 (XQueryPointer)
 cat <<'EOF' > "$HOME/.config/tint2/top-hover-cursor.py"
 #!/usr/bin/env python3
 import ctypes
@@ -1445,7 +1401,7 @@ finally:
 EOF
 chmod +x "$HOME/.config/tint2/top-hover-cursor.py"
 
-# 15. Conky lateral direito
+# 14. Conky lateral direito
 cat <<'EOF' > "$HOME/.config/conky/conky.conf"
 conky.config = {
     own_window = true,
@@ -1490,10 +1446,10 @@ ${hr 1}
 ]];
 EOF
 
-# 16. Autostart do Openbox
+# 15. Autostart do Openbox (Thunar como padrão + xfdesktop para ícones da área de trabalho)
 cat <<'EOF' > "$HOME/.config/openbox/autostart"
 export DISPLAY="${DISPLAY:-:0}"
-export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-OPENBOX}"
+export XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-XFCE}"
 
 if command -v lxpolkit >/dev/null 2>&1; then
     lxpolkit &
@@ -1529,13 +1485,13 @@ for d in "$XDG_DESKTOP" "$HOME/Desktop" "$HOME/Área de trabalho" "$HOME/Área d
   done
 done
 
+xfdesktop --quit 2>/dev/null || true
 pcmanfm --desktop-off 2>/dev/null || true
-killall -q pcmanfm tint2 conky pasystray volumeicon nm-applet 2>/dev/null || true
+killall -q xfdesktop pcmanfm tint2 conky pasystray volumeicon nm-applet 2>/dev/null || true
 pkill -f top-hover-cursor.py 2>/dev/null || true
-rm -rf "$HOME/.cache/pcmanfm" 2>/dev/null || true
 rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 
-(sleep 0.6 && env DISPLAY="$DISPLAY" nohup pcmanfm --desktop >/tmp/pcmanfm-desktop.log 2>&1 &)
+(sleep 0.6 && env DISPLAY="$DISPLAY" XDG_CURRENT_DESKTOP="XFCE" nohup xfdesktop >/tmp/xfdesktop.log 2>&1 &)
 (sleep 0.9 && tint2 -c "$HOME/.config/tint2/tint2-top.tint2rc" &)
 (sleep 1.2 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc" &)
 (sleep 1.6 && conky -c "$HOME/.config/conky/conky.conf" &)
@@ -1543,4 +1499,4 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração completa atualizada: gerenciador de arquivos padrão e ícones da área de trabalho prontos."
+echo "Configuração completa atualizada: Thunar definido como padrão e xfdesktop ativo na área de trabalho."
