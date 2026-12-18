@@ -1170,7 +1170,7 @@ def main():
         run_action(action)
 
     options = [
-        ("Desligar", "poweroff", "#ff8a80"),
+        ("Desligar", "poweroff", "#ff5252"),
         ("Encerrar sessão", "logout", fg),
         ("Reiniciar", "reboot", "#80d8ff"),
     ]
@@ -1227,7 +1227,7 @@ chmod +x "$HOME/.config/tint2/power-popup.py"
 #Esse codigo e do arquivo /home/$USER/.config/tint2/bottom-power.sh
 cat <<'EOF' > "$HOME/.config/tint2/bottom-power.sh"
 #!/bin/sh
-printf "<span foreground=\"#ff8a80\"><b>⏻</b></span>"
+printf "<span foreground=\"#e53935\"><b>⏻</b></span>"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-power.sh"
 
@@ -1312,13 +1312,8 @@ printf "   <span foreground=\"%s\">%s</span> %s     " "$COL" "$ICON" "$VOL"
 EOF
 chmod +x "$HOME/.config/tint2/bottom-vol.sh"
 
-#Esse codigo e do arquivo /home/$USER/.config/tint2/tint2-bottom.tint2rc
-BOT_FONT="Sans 9"
-if [ "$SCR_W" -lt 1152 ]; then
-  BOT_FONT="Sans 8"
-fi
-
-cat <<EOF > "$HOME/.config/tint2/tint2-bottom.tint2rc"
+#Esse codigo e do arquivo /home/$USER/.config/tint2/tint2-bottom-left.tint2rc
+cat <<EOF > "$HOME/.config/tint2/tint2-bottom-left.tint2rc"
 rounded = 0
 border_width = 1
 background_color = #0c222b 92
@@ -1329,9 +1324,9 @@ border_width = 1
 background_color = #143947 98
 border_color = #529db8 95
 
-panel_items = ETEEEC
-panel_size = 100% 28
-panel_position = bottom center horizontal
+panel_items = EE
+panel_size = 180 28
+panel_position = bottom left horizontal
 panel_layer = bottom
 panel_background_id = 1
 font_shadow = 0
@@ -1345,9 +1340,9 @@ execp_cache_icon = 0
 execp_continuous = 0
 execp_markup = 1
 execp_lclick_command = python3 $HOME/.config/tint2/power-popup.py
-execp_font = Sans, Noto Color Emoji Bold 10
-execp_font_color = #ff8a80 100
-execp_padding = 8 2
+execp_font = Sans, Noto Color Emoji Bold 11
+execp_font_color = #e53935 100
+execp_padding = 10 2
 execp_background_id = 0
 execp_centered = 1
 
@@ -1362,9 +1357,29 @@ execp_markup = 1
 execp_lclick_command = sh -c 'CUR=\$(xprop -root _NET_CURRENT_DESKTOP 2>/dev/null | awk -F"= " "{print \$2}" | tr -d " "); if [ "\$CUR" = "0" ]; then wmctrl -s 1 2>/dev/null || true; else wmctrl -s 0 2>/dev/null || true; fi'
 execp_font = Sans Bold 9
 execp_font_color = #e6eff2 100
-execp_padding = 5 2
+execp_padding = 6 2
 execp_background_id = 2
 execp_centered = 1
+EOF
+
+#Esse codigo e do arquivo /home/$USER/.config/tint2/tint2-bottom-right.tint2rc
+BOT_FONT="Sans 9"
+if [ "$SCR_W" -lt 1152 ]; then
+  BOT_FONT="Sans 8"
+fi
+
+cat <<EOF > "$HOME/.config/tint2/tint2-bottom-right.tint2rc"
+rounded = 0
+border_width = 1
+background_color = #0c222b 92
+border_color = #1e3e4b 80
+
+panel_items = TEEC
+panel_size = 90% 28
+panel_position = bottom right horizontal
+panel_layer = bottom
+panel_background_id = 1
+font_shadow = 0
 
 taskbar_mode = single_desktop
 taskbar_padding = 2 2 2
@@ -1673,10 +1688,11 @@ rm -f "/tmp/tint2-hover-${USER:-user}.state" 2>/dev/null || true
 (sleep 0.6 && env DISPLAY="$DISPLAY" XDG_CURRENT_DESKTOP="XFCE" nohup xfdesktop >/tmp/xfdesktop.log 2>&1 &)
 (sleep 0.9 && tint2 -c "$HOME/.config/tint2/tint2-top-left.tint2rc" &)
 (sleep 1.0 && tint2 -c "$HOME/.config/tint2/tint2-top-right.tint2rc" &)
-(sleep 1.2 && tint2 -c "$HOME/.config/tint2/tint2-bottom.tint2rc" &)
+(sleep 1.2 && tint2 -c "$HOME/.config/tint2/tint2-bottom-left.tint2rc" &)
+(sleep 1.3 && tint2 -c "$HOME/.config/tint2/tint2-bottom-right.tint2rc" &)
 (sleep 1.6 && conky -c "$HOME/.config/conky/conky.conf" &)
 (sleep 1.8 && DISPLAY="$DISPLAY" python3 "$HOME/.config/tint2/top-hover-cursor.py" &)
 EOF
 chmod +x "$HOME/.config/openbox/autostart"
 
-echo "Configuração completa atualizada (Thunar + XFCE Desktop + botão Power no tint2)."
+echo "Configuração completa atualizada: Power + 1/2 encostados no canto inferior esquerdo."
