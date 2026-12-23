@@ -69,10 +69,11 @@ THEME="$HOME/.config/rofi/grid.rasi"
 
 if command -v rofi >/dev/null 2>&1; then
   export XDG_DATA_DIRS="$TMP_ROOT"
+  # Somente aplicativos (nome + icone); as opcoes na linha de comando tem prioridade sobre qualquer config.rasi
   if [ -f "$THEME" ]; then
-    exec rofi -show drun -modi drun,run -theme "$THEME"
+    exec rofi -show drun -modi drun -show-icons -icon-theme "Papirus-Dark" -drun-display-format "{name}" -drun-match-fields name -no-drun-show-actions -display-drun "" -theme "$THEME"
   else
-    exec rofi -show drun -modi drun,run -show-icons
+    exec rofi -show drun -modi drun -show-icons -icon-theme "Papirus-Dark" -drun-display-format "{name}" -drun-match-fields name -no-drun-show-actions -display-drun ""
   fi
 elif command -v wofi >/dev/null 2>&1; then
   exec wofi --show drun
@@ -87,11 +88,13 @@ cat <<'EOF' > "$HOME/.config/rofi/grid.rasi"
 /* Rofi: grade de aplicativos (5 colunas x 4 linhas), icone acima do nome */
 
 configuration {
+    modi:                "drun";
     show-icons:          true;
     icon-theme:          "Papirus-Dark";
     drun-display-format: "{name}";
+    drun-match-fields:   "name";
+    drun-show-actions:   false;
     display-drun:        "";
-    display-run:         "";
     hide-scrollbar:      true;
 }
 
